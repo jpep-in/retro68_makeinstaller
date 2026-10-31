@@ -2,7 +2,7 @@
 
 Outillage pour Retro68 qui produit des installeurs Macintosh classiques (System 6.0.7 et plus récent) : un script de l'Installer d'Apple généré depuis la description d'un kit en YAML, et une image disque contenant l'Installer, le script et les fichiers à installer.
 
-État : étude faite ; sémantique de l'Installer 4.0.3 vérifiée sous émulation sur Plus et SE/30, de System 6.0.7 à 7.0.1 (étape A2, [note 11](notes/11-paquets-dialogue-et-invc.md)) ; couche fichier en C++17 (étape A3, [note 13](notes/13-couche-fichier-macbinary-hfs.md)) ; contrat de protection approuvé et vérifié (étape A0, [note 12](notes/12-contrat-a0-meme-version-et-sans-vers.md), [registre de provenance](PROVENANCE.md)) ; InstallerScript écrit et compile le script d'un kit, vérifié sous émulation (étape A4, [note 15](notes/15-generation-du-script.md)) ; MakeInstaller à venir. Plan : [PLAN.md](PLAN.md).
+État : étude faite ; sémantique de l'Installer 4.0.3 vérifiée sous émulation sur Plus et SE/30, de System 6.0.7 à 7.0.1 (étape A2, [note 11](notes/11-paquets-dialogue-et-invc.md)) ; couche fichier en C++17 (étape A3, [note 13](notes/13-couche-fichier-macbinary-hfs.md)) ; contrat de protection approuvé et vérifié (étape A0, [note 12](notes/12-contrat-a0-meme-version-et-sans-vers.md), [registre de provenance](PROVENANCE.md)) ; InstallerScript écrit, compile et contrôle le script d'un kit, vérifié sous émulation (étape A4, [note 15](notes/15-generation-du-script.md)) ; MakeInstaller à venir. Plan : [PLAN.md](PLAN.md).
 
 | Dossier | Contenu |
 | --- | --- |

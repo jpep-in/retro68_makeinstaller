@@ -8,8 +8,17 @@
 
 namespace makeinstaller {
 
-// The data of resource TYPE ID, or nothing if the fork does not hold it. An
-// empty fork holds no resource; a malformed one throws Error.
+struct Resource {
+    std::uint32_t type = 0;
+    std::int16_t id = 0;
+    std::vector<std::uint8_t> data;
+};
+
+// Every resource of the fork, in the order of its map. An empty fork holds
+// none; a malformed one throws Error.
+std::vector<Resource> readResources(const std::vector<std::uint8_t>& fork);
+
+// The data of resource TYPE ID, or nothing if the fork does not hold it.
 std::optional<std::vector<std::uint8_t>> findResource(const std::vector<std::uint8_t>& fork, std::uint32_t type,
                                                       std::int16_t id);
 

@@ -125,5 +125,45 @@ for what, kit, message in [
     result = installer_script(f"name: Test Kit\npackages:\n  - name: P\n    {kit}\n")
     check(result.returncode == 3 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
 
+result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
+check(result.returncode == 0, f"the script passes --check: {result.stderr}")
+
+# The checks of the compiled script, on a small script written by hand and
+# on faulty variants of it.
+GOOD = """#include "InstallerScriptTypes.r"
+resource 'infs' (1000) { 'TEXT', 'ttxt', 0, 0, "Kit:A" };
+resource 'intf' (1000) { format0 { 0, 'TEXT', 'ttxt', 0, ":A" } };
+resource 'infa' (1000) { format1 { copy | useVersProcToCompare | rsrcFork | dataFork, 10, 0, 1000,
+    { 1000, 5, 5 }, 0x02008000, 0, 0, "A" } };
+resource 'inpk' (1000) { showsOnCustom | dontForceRestart, 0, 10, "A", { 'infa', 1000 } };
+resource 'inrl' (1000) { 0, { checkFileRsrcForkExists { 1000 }, checkFileVersion { 1000, 0x02008001 },
+    addAssertion { { 1 } } } };
+resource 'inrl' (1001) { 0, { addPackages { { 1000 } } } };
+resource 'inrl' (1002) { 0, { checkAnyNonAssertion { { 1 } }, addCustomItems { { 1000 } } } };
+resource 'infr' (765) { { pickAll, { 1000 } } };
+resource 'infr' (1) { { pickFirst, { 1001 } } };
+resource 'infr' (766) { { pickAll, { 1002 } } };
+"""
+PARENT = "resource 'inpk' (1001) { showsOnCustom, 0, 10, \"Kit\", { 'inpk', 1000 } };\n"
+SHARED = "resource 'inpk' (1001) { showsOnCustom, 0, 10, \"Other\", { 'infa', 1000 } };\n"
+for what, text, message in [
+    ("valid script", GOOD, None),
+    ("resource fork read unguarded", GOOD.replace("checkFileRsrcForkExists { 1000 }, ", ""), "profile rule 5"),
+    ("visible sub-package", GOOD + PARENT, "yet shown on Custom Install (profile rule 1)"),
+    ("atom in two visible packages", GOOD + SHARED, "belongs to 2 visible packages (profile rule 2)"),
+    ("rule reads another version", GOOD.replace("0x02008001", "0x01008000"), "(profile rule 4)"),
+    ("missing target", GOOD.replace("0, 1000,\n", "0, 2000,\n"), "its target 'intf' 2000 is missing"),
+    ("missing framework", GOOD.replace("resource 'infr' (766)", "resource 'infr' (767)"), "'infr' 766: missing"),
+    ("package cycle", GOOD.replace("{ 'infa', 1000 }", "{ 'infa', 1000; 'inpk', 1000 }"), "form a cycle"),
+]:
+    with open(f"{work}/hand.r", "w") as f:
+        f.write(text)
+    subprocess.run([rez, f"{work}/hand.r", "-I", f"{ROOT}/RIncludes", "-o", f"{work}/hand.bin"], check=True)
+    result = subprocess.run([tool, "--check", f"{work}/hand.bin"], capture_output=True, text=True)
+    if message is None:
+        check(result.returncode == 0 and not result.stderr, f"{what} passes: {result.stderr.strip()}")
+    else:
+        check(result.returncode == 2 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
+
 print("failed" if failures else "all checks passed")
 sys.exit(1 if failures else 0)

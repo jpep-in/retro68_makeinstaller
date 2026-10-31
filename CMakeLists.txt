@@ -45,6 +45,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS schema/macinstall
 add_library(installer_kit STATIC
     InstallerScript/kit.cpp
     InstallerScript/script.cpp
+    InstallerScript/check.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/kit-schema.cpp")
 target_include_directories(installer_kit PUBLIC InstallerScript)
 target_link_libraries(installer_kit PUBLIC installer_common PRIVATE yaml-cpp::yaml-cpp valijson)

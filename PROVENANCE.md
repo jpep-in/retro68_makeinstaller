@@ -37,7 +37,7 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | [schema/macinstaller.schema.json](schema/macinstaller.schema.json), [examples/sample/kit.yaml](examples/sample/kit.yaml) | JSON Schema draft-07 ; noms des dossiers spéciaux de l'Installer (Technical Guide 4.0.3) | faits du format seulement | GPL-3.0-or-later |
 | [InstallerScript/kit.cpp](InstallerScript/kit.cpp), [kit.h](InstallerScript/kit.h), [main.cpp](InstallerScript/main.cpp), [kit-schema.cpp.in](InstallerScript/kit-schema.cpp.in) | documentation de yaml-cpp et de valijson | appels de leurs interfaces publiques | GPL-3.0-or-later, lié à yaml-cpp (MIT) et valijson (BSD-2-Clause) |
 | [RIncludes/InstallerScriptTypes.r](RIncludes/InstallerScriptTypes.r) | le codec ([prototypes/installer-script.py](prototypes/installer-script.py)), « Installer 3.4 Scripting Guide », « Installer 4.0.3 Technical Guide » ; grammaire du Rez de Retro68 | faits du format : disposition des ressources, noms et bits des drapeaux, clés et noms des clauses ; écrit sans ouvrir les `InstallerTypes.r` d'Apple, aucune ligne de leurs gabarits | GPL-3.0-or-later |
-| [InstallerScript/script.cpp](InstallerScript/script.cpp), [script.h](InstallerScript/script.h) | contrat de protection ([PLAN.md](PLAN.md), § 3) ; notes 10 à 12 ; préfixes `special-xxxx` du Technical Guide 4.0.3 | combinaisons de drapeaux observées chez Apple (`$E093`, `$C003`) ; types des dossiers spéciaux | GPL-3.0-or-later |
+| [InstallerScript/script.cpp](InstallerScript/script.cpp), [script.h](InstallerScript/script.h), [check.cpp](InstallerScript/check.cpp), [check.h](InstallerScript/check.h) | contrat de protection ([PLAN.md](PLAN.md), § 3) ; notes 10 à 12 ; préfixes `special-xxxx` du Technical Guide 4.0.3 | combinaisons de drapeaux observées chez Apple (`$E093`, `$C003`) ; types des dossiers spéciaux | GPL-3.0-or-later |
 | [common/resourcefork.cpp](common/resourcefork.cpp) et son en-tête | Inside Macintosh: More Macintosh Toolbox (carte du fork de ressources) | disposition de l'en-tête et de la carte | GPL-3.0-or-later |
 | [tests/check-templates.py](tests/check-templates.py), [check-script.py](tests/check-script.py) | le codec | — | GPL-3.0-or-later |
 
@@ -61,3 +61,4 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | 31 octobre 2026 | Outils C++ de l'étape A3, consignes des agents. |
 | 31 octobre 2026 | Schéma des kits, lecture et validation (A4, première partie). |
 | 31 octobre 2026 | Types Rez, génération du script, lecteur de fork de ressources et leurs tests (A4, deuxième partie). |
+| 31 octobre 2026 | Contrôles du script compilé (A4, troisième partie). |

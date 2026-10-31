@@ -4,7 +4,9 @@
 
 #include "kit.h"
 
+#include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace makeinstaller {
@@ -12,6 +14,7 @@ namespace makeinstaller {
 struct ScriptSource {
     std::string rez;                   // UTF-8, its strings in escaped MacRoman
     std::vector<std::string> warnings; // UTF-8
+    std::vector<std::pair<std::uint32_t, int>> resources; // type and ID of each resource declared
 };
 
 // Reads the kit's source files and writes the script's resources, with the

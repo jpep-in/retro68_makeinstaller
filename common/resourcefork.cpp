@@ -28,11 +28,11 @@ struct Reader {
 
 } // namespace
 
-std::optional<std::vector<std::uint8_t>> findResource(const std::vector<std::uint8_t>& fork, std::uint32_t type,
-                                                      std::int16_t id)
+std::vector<Resource> readResources(const std::vector<std::uint8_t>& fork)
 {
+    std::vector<Resource> resources;
     if (fork.empty())
-        return std::nullopt;
+        return resources;
     Reader r{fork};
     const std::size_t dataStart = r.get(0, 4);
     const std::size_t map = r.get(4, 4);
@@ -40,22 +40,28 @@ std::optional<std::vector<std::uint8_t>> findResource(const std::vector<std::uin
     const int typeCount = static_cast<std::int16_t>(r.get(types, 2)) + 1; // stored minus one
     for (int t = 0; t < typeCount; ++t) {
         const std::size_t entry = types + 2 + 8 * t;
-        if (r.get(entry, 4) != type)
-            continue;
         const int refCount = static_cast<int>(r.get(entry + 4, 2)) + 1;
         const std::size_t refs = types + r.get(entry + 6, 2);
         for (int k = 0; k < refCount; ++k) {
             const std::size_t ref = refs + 12 * k;
-            if (static_cast<std::int16_t>(r.get(ref, 2)) != id)
-                continue;
             const std::size_t at = dataStart + (r.get(ref + 4, 4) & 0xFFFFFF);
             const std::size_t length = r.get(at, 4);
             r.get(at + 4, 0); // the data must start inside the fork
             if (fork.size() - at - 4 < length)
                 throw Error("malformed resource fork: a resource runs past the end");
-            return std::vector<std::uint8_t>(fork.begin() + at + 4, fork.begin() + at + 4 + length);
+            resources.push_back({r.get(entry, 4), static_cast<std::int16_t>(r.get(ref, 2)),
+                                 std::vector<std::uint8_t>(fork.begin() + at + 4, fork.begin() + at + 4 + length)});
         }
     }
+    return resources;
+}
+
+std::optional<std::vector<std::uint8_t>> findResource(const std::vector<std::uint8_t>& fork, std::uint32_t type,
+                                                      std::int16_t id)
+{
+    for (Resource& r : readResources(fork))
+        if (r.type == type && r.id == id)
+            return std::move(r.data);
     return std::nullopt;
 }
 

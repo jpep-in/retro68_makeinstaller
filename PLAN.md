@@ -184,7 +184,7 @@ Installer d'Apple, script, fichiers ──► MakeInstaller ──► volume, im
 | Composant | Rôle | Construit sur |
 | --- | --- | --- |
 | `InstallerScriptTypes.r` | définitions Rez de nos profils. Écrites : `infs`, `intf` 0/1, `infa` 0/1, `inpk`, `icmt`, `inrl` (les 27 clauses), `infr`, drapeaux en valeurs nommées. À venir avec A1 et P2 : `inra` 0/1, `indo`, `invs`, `invc`, `inrf` | rédigées d'après le codec et les guides, vérifiées sur les octets des scripts d'Apple ([note 15](notes/15-generation-du-script.md)) |
-| `InstallerScript` | lit le kit et ses fichiers sources ; écrit le `.r` du script (constantes des sources, ressources, règles du contrat, chaînes en MacRoman échappé) ; appelle Rez ; relit le script compilé et contrôle le graphe (à venir) | C++17 |
+| `InstallerScript` | lit le kit et ses fichiers sources ; écrit le `.r` du script (constantes des sources, ressources, règles du contrat, chaînes en MacRoman échappé) ; appelle Rez ; relit le script compilé et le contrôle avant de le publier | C++17 |
 | `MakeInstaller` | lit les fichiers d'entrée (MacBinary II validé), formate le volume, crée l'arborescence, copie les forks bruts et les métadonnées, place l'Installer et le script, relit le volume, enveloppe éventuellement en image partitionnée | libhfs |
 | Fonctions `infn` | fonctions de version (`invc`) et de règle (`inrf`) : lecteurs de version de ressources (par exemple les quatre octets qui suivent le nom d'un driver `.MPP`), détection d'une version illisible ; ressources de code `infn` du script, comme dans les exemples du SDK 4.0.3 | code 68000 lié par Retro68 en ressource plate (`--mac-flat`), inclus par Rez (`$$read`) ; prototype dans la [note 11](notes/11-paquets-dialogue-et-invc.md) |
 | `add_installer()` | fonction CMake | `add_custom_command`, `add_custom_target` |
@@ -227,19 +227,24 @@ Les tailles des atomes et des paquets s'écrivent à partir de ces constantes ; 
 
 ### 7.3 Contrôles du script compilé
 
-- Graphe typé des références, avec le rôle de chaque usage : `infs` en source, `intf` en cible, paquets, sous-paquets, atomes, règles, frameworks, `icmt`, `invc` et `inrf` avec la ressource de code `infn` qu'ils désignent.
-- Erreurs : référence absente là où elle est obligatoire (une source à 0 est valable pour une suppression, un `icmt` à 0 pour un paquet sans commentaire) ; cycle de paquets ; framework requis absent pour le profil ; source introuvable dans la liste des fichiers ; date, type ou creator d'une source différents du fichier (sauf `typeCrNeedNotMatch`) ; chaîne non représentable ou trop longue ; type ou format hors profil.
-- Doublons (même type, même ID) : Rez les écrase avant tout contrôle. Relever les déclarations après prétraitement ne suffit pas si l'ID est une expression (`(1000 + 1)` et `(1001)` désignent la même ressource). Grammaire limitée du profil : l'ID d'une déclaration `resource` ou `data` est un entier littéral, éventuellement signé, ou une macro qui se développe en un tel entier ; InstallerScript prétraite le `.r`, refuse toute autre forme et détecte les doublons ; aucune importation de ressources (`include` d'un autre fichier de ressources) n'est admise dans un script. La contribution C2 rendra ce contrôle inutile quand Rez signalera lui-même les doublons.
-- Règles du profil P1 ([§ 3](#3-contrat-de-protection)) : sous-paquet visible refusé ; atome protégé par version atteint depuis plus d'un paquet visible refusé ; suppression hors du paquet du composant qu'elle accompagne signalée, sauf dans un paquet de nettoyage déclaré ; clause lisant le fork de ressources d'une cible sans `checkFileRsrcForkExists` avant elle dans la règle refusée.
-- Avertissements : paquet jamais atteint par une règle, atome sans paquet, fichier de la liste jamais utilisé.
+InstallerScript relit le script compilé et ne le publie que s'il passe ces contrôles ; `--check` contrôle un script existant. Les contrôles lisent les octets, indépendamment du générateur ([note 15](notes/15-generation-du-script.md)) :
+
+- chaque ressource que le `.r` déclare est dans le script, une seule fois : Rez garde sans message la dernière de deux ressources de même ID (C2). Le `.r` étant écrit par l'outil, avec des IDs littéraux, la grammaire limitée et le prétraitement prévus pour un `.r` écrit à la main n'ont plus d'objet ;
+- types, formats et clauses hors profil refusés ; ressource lue jusqu'à son dernier octet ;
+- références résolues (cibles et sources des atomes, parties et `icmt` des paquets, fichiers et paquets des règles, règles des frameworks) ; frameworks 1 et 766 présents ; pas de cycle de paquets ;
+- règles de profil 1, 2, 4 et 5 ([§ 3](#3-contrat-de-protection)). La règle 3 ne se lit pas dans les octets : le générateur place chaque suppression dans le paquet où le kit la déclare ;
+- avertissements : paquet qu'aucune règle n'ajoute, atome sans paquet, source inutilisée, règle hors de tout framework.
+
+Les chaînes sont vérifiées à la génération (MacRoman, longueur). La concordance des `infs` avec les fichiers du disque de distribution (date, type, creator) revient à MakeInstaller, qui place ces fichiers. Les `invc` et `inrf` viendront avec le profil P2.
 
 ### 7.4 Interface
 
 ```text
 InstallerScript kit.yaml -o "Mon Kit Script.bin" [--rez build/kit.r]
+InstallerScript --check "Mon Kit Script.bin"
 ```
 
-Le schéma est intégré à l'outil. Le `.r` est écrit à côté du script, sauf si `--rez` donne un autre chemin. Codes de retour : 0 succès, 1 erreur de compilation, 2 erreur de contrôle (à venir), 3 entrée invalide.
+Le schéma est intégré à l'outil. Le `.r` est écrit à côté du script, sauf si `--rez` donne un autre chemin. Codes de retour : 0 succès, 1 erreur de compilation, 2 erreur de contrôle, 3 entrée invalide.
 
 ## 8. Spécification de MakeInstaller
 
@@ -325,8 +330,8 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 - [x] Kit en YAML : lecture par yaml-cpp, validation contre le schéma, erreurs avec ligne et colonne ([note 14](notes/14-kit-yaml-et-schema.md))
 - [x] Traduction en `.r` : IDs, règles du contrat (frameworks 765, standard et 766, garde `checkFileRsrcForkExists`), constantes des sources ; `InstallerScriptTypes.r` pour P1, comme moteur interne ; types identiques aux octets de 5 355 ressources d'Apple, cas du contrat A0 rejoués sous Snow depuis un kit en YAML ([note 15](notes/15-generation-du-script.md))
-- [ ] Contrôles du script compilé : graphe, doublons, règles du profil.
-- Sortie : gabarits identiques aux octets d'Apple ; le kit de A1-4x, décrit en YAML, produit un script qui s'installe sous Snow avec le même résultat. Atteinte le 31 octobre 2026 pour les gabarits et pour les cas du contrat A0, qui remplacent ceux de A1-4x (note 15) ; restent les contrôles du script compilé.
+- [x] Contrôles du script compilé : ressources gardées par Rez, références, règles du profil lisibles dans les octets ; option `--check` ([note 15](notes/15-generation-du-script.md))
+- Sortie : gabarits identiques aux octets d'Apple ; le kit de A1-4x, décrit en YAML, produit un script qui s'installe sous Snow avec le même résultat. Atteinte le 31 octobre 2026, avec les cas du contrat A0 à la place de ceux de A1-4x, qu'ils remplacent (note 15).
 
 ### A5 · MakeInstaller
 
@@ -405,3 +410,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 31 octobre 2026 | Kits décrits en YAML validé par un JSON Schema, au lieu d'un `.r` écrit à la main ; A4 redécoupée ; yaml-cpp ajouté aux dépendances. |
 | 31 octobre 2026 | A4, première partie (note 14) : lecture et validation des kits par yaml-cpp et valijson. |
 | 31 octobre 2026 | A4, deuxième partie (note 15) : `InstallerScriptTypes.r` vérifié sur les scripts d'Apple, script écrit et compilé par InstallerScript, cas du contrat A0 rejoués sous Snow ; constantes en tête du `.r` au lieu d'un en-tête séparé ; contribution C4 et question 9 ajoutées. |
+| 31 octobre 2026 | A4 terminée : contrôles du script compilé et option `--check` (note 15) ; § 7.3 réécrit pour un `.r` généré, la concordance des sources passe à MakeInstaller. |

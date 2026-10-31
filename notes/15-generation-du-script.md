@@ -124,6 +124,35 @@ Dans les cas y1 et y4, le fichier remplacé garde les dates de création et de m
 
 *Cas y3 : Payload sans `vers` sur la cible ; l'installation personnalisée ne propose que Notes.*
 
+## Contrôles du script compilé
+
+InstallerScript relit le script que Rez vient de compiler et ne le publie que s'il passe ses contrôles ; sinon il le supprime et sort avec le code 2. `InstallerScript --check SCRIPT.bin` contrôle un script qui existe déjà. Les contrôles lisent les octets, ce que l'Installer verra, indépendamment du générateur ([InstallerScript/check.cpp](../InstallerScript/check.cpp)) :
+
+- chaque ressource que le `.r` déclare est dans le script compilé, une seule fois : Rez garde sans message la dernière de deux ressources de même type et de même ID (contribution C2), et le défaut C4 fausserait un compte ;
+- seuls les types et les clauses du profil P1 sont admis, et chaque ressource est lue jusqu'à son dernier octet ;
+- les références se résolvent : cibles et sources des atomes, parties et commentaires des paquets, fichiers testés et paquets ajoutés par les règles, règles des frameworks ; les frameworks 1 et 766 existent ; les sous-paquets ne forment pas de cycle ;
+- règle de profil 1 : un paquet qui fait partie d'un autre n'est ni affiché en installation personnalisée, ni ajouté par une règle ;
+- règle de profil 2 : un atome qui compare les versions n'appartient qu'à un paquet visible ;
+- règle de profil 4 : `checkFileVersion` lit, pour une cible, la version que compare l'atome qui la copie, ou cette version plus un ;
+- règle de profil 5 : `checkFileVersion` et `checkFileContainsRsrcByID` suivent `checkFileRsrcForkExists` sur le même fichier, dans la même règle ;
+- avertissements : paquet qu'aucune règle n'ajoute, atome hors de tout paquet, source qu'aucun atome ne copie, règle hors de tout framework.
+
+La règle de profil 3 (une suppression dans le paquet du composant qu'elle accompagne) ne se lit pas dans les octets : le générateur la tient en plaçant chaque suppression dans le paquet où le kit la déclare.
+
+`check-script.py` fait passer `--check` au script généré et à un petit script valide écrit à la main en Rez, puis à sept variantes fautives de ce dernier. Chaque variante est refusée avec le code 2 :
+
+| Faute | Message |
+| --- | --- |
+| `checkFileVersion` sans garde | `'inrl' 1000: reads the resource fork of 'intf' 1000 without checkFileRsrcForkExists before it (profile rule 5)` |
+| paquet visible dans un autre | `'inpk' 1000: part of another package, yet shown on Custom Install (profile rule 1)` |
+| atome dans deux paquets visibles | `'infa' 1000: compares versions but belongs to 2 visible packages (profile rule 2)` |
+| règle qui lit une autre version | `'inrl' 1000: reads version $01008000 of 'intf' 1000, its atom compares $02008000 (profile rule 4)` |
+| cible absente | `'infa' 1000: its target 'intf' 2000 is missing` |
+| framework 766 absent | `'infr' 766: missing` |
+| paquet qui se contient | `'inpk' 1000: its sub-packages form a cycle` |
+
+Le test échoue bien quand le contrôle de la règle 5 est désactivé. Un script d'Apple est refusé dès sa première clause hors du profil, par exemple `checkGestalt` dans celui de System Update 3.0. `ctest` : 3 tests sur 3 réussis.
+
 ## Enseignements
 
 - **Exécuté sur l'hôte.** Les types Rez du projet donnent les octets d'Apple pour 5 355 ressources de huit scripts, des formats 3.0.1 à 4.0.3, et pour les 27 clauses de règle.
@@ -131,6 +160,7 @@ Dans les cas y1 et y4, le fichier remplacé garde les dates de création et de m
 - **Exécuté en émulation.** Le script écrit par InstallerScript depuis un kit en YAML donne les résultats des scripts écrits à la main de la note 12, dans les cinq cas, et la garde `checkFileRsrcForkExists` laisse intact un fichier sans fork de ressources.
 - **Exécuté en émulation.** Un framework d'installation standard à plusieurs ensembles `pickFirst` décide paquet par paquet : chaque ensemble ajoute sa ligne à l'écran.
 - **Exécuté en émulation.** Une source sans `vers` (Notes, version 0) s'installe là où elle est absente, par le même atome `$E093` que les fichiers versionnés.
+- **Exécuté sur l'hôte.** Les contrôles du script compilé refusent chacune des sept fautes essayées, et acceptent les scripts que produit InstallerScript.
 
 ## Limites
 
@@ -145,7 +175,7 @@ Dans les cas y1 et y4, le fichier remplacé garde les dates de création et de m
 - Les textes de l'installation standard sont en anglais et fixes.
 - Une source sans `vers` ne met jamais à jour un fichier existant.
 - Comme dans la note 12, une cible dont le fork de données est vide et qui n'a pas de fork de ressources compte comme absente.
-- Les contrôles du script compilé (graphe, doublons, règles de profil sur le script relu) sont la suite de l'étape A4.
+- Les contrôles ne comparent pas encore les sources d'un `infs` (date, type, creator) aux fichiers du disque de distribution : MakeInstaller le fera en plaçant ces fichiers (étape A5).
 - Le commentaire en tête du `.r` reprend le chemin du kit tel qu'il est donné à l'outil.
 
 ## Révisions
@@ -153,3 +183,4 @@ Dans les cas y1 et y4, le fichier remplacé garde les dates de création et de m
 | Date | Révision |
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
+| 31 octobre 2026 | Contrôles du script compilé et option `--check` (A4, troisième partie). |

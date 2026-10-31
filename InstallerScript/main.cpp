@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // InstallerScript KIT.yaml -o SCRIPT.bin [--rez SCRIPT.r]
+// InstallerScript --check SCRIPT.bin
 // Writes the Installer script of a kit: its Rez source (beside the script,
 // unless --rez says where), then the script compiled by Rez with
-// InstallerScriptTypes.r, in MacBinary. Exit codes: 0 success, 1 Rez
-// failed, 3 invalid input.
+// InstallerScriptTypes.r, in MacBinary, published only once its checks
+// pass. --check checks a script that exists. Exit codes: 0 success, 1 Rez
+// failed, 2 the script fails its checks, 3 invalid input.
+#include "check.h"
 #include "error.h"
 #include "kit.h"
 #include "macbinary.h"
@@ -39,9 +42,20 @@ int run(const std::vector<std::string>& args)
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 }
 
+// Prints the checks of a script; returns true if it passes them.
+bool passes(const std::string& path, const CheckResult& result)
+{
+    for (const std::string& w : result.warnings)
+        std::cerr << path << ": warning: " << w << "\n";
+    for (const std::string& e : result.errors)
+        std::cerr << path << ": " << e << "\n";
+    return result.errors.empty();
+}
+
 int usage()
 {
-    std::cerr << "usage: InstallerScript KIT.yaml -o SCRIPT.bin [--rez SCRIPT.r]\n";
+    std::cerr << "usage: InstallerScript KIT.yaml -o SCRIPT.bin [--rez SCRIPT.r]\n"
+                 "       InstallerScript --check SCRIPT.bin\n";
     return 3;
 }
 
@@ -49,23 +63,30 @@ int usage()
 
 int main(int argc, char** argv)
 {
-    std::string kitPath, output, rezPath;
+    std::string kitPath, output, rezPath, checkPath;
     for (int k = 1; k < argc; ++k) {
         const std::string arg = argv[k];
-        if ((arg == "-o" || arg == "--rez") && k + 1 < argc)
-            (arg == "-o" ? output : rezPath) = argv[++k];
+        if ((arg == "-o" || arg == "--rez" || arg == "--check") && k + 1 < argc)
+            (arg == "-o" ? output : arg == "--rez" ? rezPath : checkPath) = argv[++k];
         else if (kitPath.empty() && !arg.empty() && arg[0] != '-')
             kitPath = arg;
         else
             return usage();
     }
-    if (kitPath.empty() || output.empty())
-        return usage();
-    std::filesystem::path script(output);
-    if (rezPath.empty())
-        rezPath = std::filesystem::path(script).replace_extension(".r").string();
 
     try {
+        if (!checkPath.empty()) {
+            if (!kitPath.empty() || !output.empty())
+                return usage();
+            const MacFile script = readMacBinary(readFileBytes(checkPath));
+            return passes(checkPath, checkScript(readResources(script.rsrc))) ? 0 : 2;
+        }
+        if (kitPath.empty() || output.empty())
+            return usage();
+        std::filesystem::path script(output);
+        if (rezPath.empty())
+            rezPath = std::filesystem::path(script).replace_extension(".r").string();
+
         Kit kit = loadKit(kitPath);
         ScriptSource source = writeScriptSource(kit, kitPath);
         for (const std::string& w : source.warnings)
@@ -90,6 +111,10 @@ int main(int argc, char** argv)
             return 1;
         }
         MacFile compiled = readMacBinary(readFileBytes(partial));
+        if (!passes(output, checkScript(readResources(compiled.rsrc), source.resources))) {
+            std::filesystem::remove(partial);
+            return 2;
+        }
         compiled.name = name;
         writeFileBytes(partial, writeMacBinary(compiled));
         std::filesystem::rename(partial, output);

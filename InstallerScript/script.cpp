@@ -220,7 +220,7 @@ private:
               << "#define " << s->prefix << "Version " << hex(s->version) << "\n";
         r << "\n";
         for (const auto& s : sources)
-            r << "resource 'infs' (" << s->id << ") { " << osType(s->file.type) << ", " << osType(s->file.creator)
+            resource("infs", s->id) << "{ " << osType(s->file.type) << ", " << osType(s->file.creator)
               << ", " << s->prefix << "Created, 0, " << quoted(kit.name + ":" + s->diskName) << " };\n";
     }
 
@@ -235,11 +235,11 @@ private:
         for (std::size_t k = first; k < end; ++k) {
             const Target& t = targets[k];
             const Source* s = t.source;
-            r << "resource 'intf' (" << t.id << ") { format0 { 0, " << (s ? osType(s->file.type) : "0") << ", "
+            resource("intf", t.id) << "{ format0 { 0, " << (s ? osType(s->file.type) : "0") << ", "
               << (s ? osType(s->file.creator) : "0") << ", 0, " << quoted(t.path) << " } };\n";
             if (s) {
                 const std::string forks = s->prefix + "DataSize + " + s->prefix + "RsrcSize";
-                r << "resource 'infa' (" << t.id << ") { format1 {\n"
+                resource("infa", t.id) << "{ format1 {\n"
                   << "    deleteWhenRemoving | deleteWhenInstalling | copy | useVersProcToCompare | leaveAloneIfNewer\n"
                   << "        | rsrcFork | dataFork,\n"
                   << "    " << forks << ", 0, " << t.id << ",\n"
@@ -247,23 +247,30 @@ private:
                   << "    " << s->prefix << "Version, 0, 0, " << quoted(t.file->name) << " } };\n";
                 size += (size.empty() ? "" : " + ") + forks;
             } else {
-                r << "resource 'infa' (" << t.id << ") { format1 {\n"
+                resource("infa", t.id) << "{ format1 {\n"
                   << "    deleteWhenRemoving | deleteWhenInstalling | rsrcFork | dataFork, 0, 0, " << t.id << ", { },\n"
                   << "    0, 0, 0, " << quoted(t.file->name) << " } };\n";
             }
             parts += std::string(parts.empty() ? "" : "; ") + "'infa', " + std::to_string(t.id);
         }
-        r << "resource 'inpk' (" << 1000 + index << ") {\n"
+        resource("inpk", 1000 + index) << "{\n"
           << "    showsOnCustom" << (p.restart ? "" : " | dontForceRestart") << ", 0, " << (size.empty() ? "0" : size)
           << ",\n    " << quoted(p.name) << ", { " << parts << " } };\n";
         return end;
+    }
+
+    // Starts a resource, and keeps it for the check that Rez kept them all.
+    std::ostream& resource(const char (&type)[5], int id)
+    {
+        out.resources.push_back({std::uint32_t(type[0]) << 24 | type[1] << 16 | type[2] << 8 | type[3], id});
+        return r << "resource '" << type << "' (" << id << ") ";
     }
 
     // One rule; its clauses, one per line, end with commas but the last.
     int rule(const std::vector<std::string>& clauses)
     {
         const int id = nextRule++;
-        r << "resource 'inrl' (" << id << ") { 0, {\n";
+        resource("inrl", id) << "{ 0, {\n";
         for (std::size_t k = 0; k < clauses.size(); ++k)
             r << "    " << clauses[k] << (k + 1 < clauses.size() ? ",\n" : "\n");
         r << "} };\n";
@@ -285,12 +292,12 @@ private:
         return "{ " + text + " }";
     }
 
-    static std::string framework(int id, const std::string& pick, const std::vector<std::vector<int>>& sets)
+    void framework(int id, const std::string& pick, const std::vector<std::vector<int>>& sets)
     {
-        std::string text = "resource 'infr' (" + std::to_string(id) + ") { {";
+        resource("infr", id) << "{ {";
         for (std::size_t k = 0; k < sets.size(); ++k)
-            text += std::string(k ? ";" : "") + "\n    " + pick + ", " + list(sets[k]);
-        return text + "\n} };\n";
+            r << (k ? ";" : "") << "\n    " << pick << ", " << list(sets[k]);
+        r << "\n} };\n";
     }
 
     void writeRules()
@@ -317,7 +324,7 @@ private:
                                    "checkAnyNonAssertion { { " + t.prefix + "HasVers } }", assert("NoVers")}));
         }
         if (!global.empty())
-            r << framework(765, "pickAll", {global});
+            framework(765, "pickAll", {global});
 
         r << "\n/* Easy Install (framework 1): a set per package, whose first rule that\n"
              "   holds decides. A package is left out if one of its files is there\n"
@@ -346,7 +353,7 @@ private:
             easy.push_back(set);
             first = end + package.removals.size();
         }
-        r << framework(1, "pickFirst", easy);
+        framework(1, "pickFirst", easy);
 
         r << "\n/* Custom Install (framework 766): a package is listed unless one of its\n"
              "   files is newer on the target disk, or there without a version. */\n";
@@ -363,7 +370,7 @@ private:
             custom.push_back(rule(clauses));
             first += package.files.size() + package.removals.size();
         }
-        r << framework(766, "pickAll", {custom});
+        framework(766, "pickAll", {custom});
     }
 };
 
