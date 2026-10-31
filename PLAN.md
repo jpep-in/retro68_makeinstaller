@@ -11,12 +11,21 @@ Un projet Retro68 écrit dans son `CMakeLists.txt` :
 ```cmake
 include(add_installer)
 add_installer(MonKit
-    SCRIPT     kit.r
-    PROFILE    4x
+    KIT        kit.yaml
     INSTALLER  "${APPLE_INSTALLER_BIN}"
-    VOLUME     "Mon Kit"
-    FILES      "Mon Kit:Mon Application" ${CMAKE_CURRENT_BINARY_DIR}/MonApplication.bin
     DEPENDS    MonApplication_APPL)
+```
+
+où `kit.yaml` décrit ce qu'on installe, avec la complétion de l'éditeur grâce au schéma du projet ([§ 7.1](#71-entrées)) :
+
+```yaml
+# yaml-language-server: $schema=schema/macinstaller.schema.json
+name: Mon Kit
+min-system: "6.0.7"
+packages:
+  - name: Mon Application
+    files:
+      - { name: Mon Application, source: MonApplication.bin, folder: application }
 ```
 
 et obtient un volume HFS de distribution contenant l'Installer, le script et les fichiers. On l'ouvre depuis un Macintosh qui a déjà un System, on lance l'Installer : il évalue les règles, propose une installation standard ou personnalisée et installe sans jamais remplacer une version plus récente.
@@ -124,7 +133,8 @@ Le profil de compatibilité 3.4 ne peut donc pas tenir ce contrat en installatio
 | Format du profil principal | 4.x, `infa` format 1 avec `useVersProcToCompare`, frameworks 765/766 | pris ([note 10](notes/10-format-4-et-comparaison-par-version.md)) |
 | Moteur | Installer 4.0.3, fourni par l'utilisateur | pris : essayé sur Plus en System 6.0.7 et 6.0.8, sur SE/30 en System 6.0.8 et 7.0.1 ([note 11](notes/11-paquets-dialogue-et-invc.md)) |
 | Dates des `infs` sources | date réelle du fichier, valeur HFS brute identique dans l'en-tête généré et sur le volume ; normalisation en secondes paires (recommandation historique pour certains serveurs, PT520) seulement en option, appliquée alors aux deux | pris |
-| Dépendances | toolchain Retro68 installée : `Rez`, `libhfs.a`, `hfs.h`, fichier de toolchain ; aucune modification de Retro68 | pris |
+| Description d'un kit | YAML validé par un JSON Schema ([schema/macinstaller.schema.json](schema/macinstaller.schema.json)) : le même schéma donne la complétion dans l'éditeur et la validation dans InstallerScript ; le `.r` est produit par l'outil, plus écrit à la main | pris le 31 octobre 2026, après essai dans CLion |
+| Dépendances | toolchain Retro68 installée : `Rez`, `libhfs.a`, `hfs.h`, fichier de toolchain ; aucune modification de Retro68 ; yaml-cpp pour lire les kits et valijson pour les valider, par Homebrew ([note 14](notes/14-kit-yaml-et-schema.md)) | pris |
 | Langage | prototypes en Python jusqu'à A2 ; outils en C++17 et CMake ensuite | pris |
 | Noms | `InstallerScript`, `MakeInstaller`, `add_installer()`, `InstallerScriptTypes.r`, `RetroInstaller` | pris |
 | Binaires et composants d'Apple | hors dépôt ; corpus local facultatif, identifié par empreinte | pris |
@@ -159,13 +169,13 @@ L'intégration de MakeInstaller dans Retro68 ne sera proposée qu'après la qual
 ### 6.1 Chaîne
 
 ```text
-fichiers à installer ──► InstallerScript ──► kit-constants.h ──┐
-                              │                                  ▼
-                              │              kit.r + InstallerScriptTypes.r ──► Rez ──► script (kajr)
-                              │                                                            │
-                              └──────────── contrôles du script compilé ◄─────────────────┤
-                                                                                           ▼
-Installer d'Apple, script, fichiers ──────────────────────────────────────────► MakeInstaller ──► volume, image
+kit.yaml + schéma ──► InstallerScript : validation, lecture des fichiers, règles du contrat
+                           │
+                           ▼
+            kit.r + kit-constants.h + InstallerScriptTypes.r ──► Rez ──► script (kajr)
+                           │                                                  │
+                           └────────── contrôles du script compilé ◄──────────┘
+Installer d'Apple, script, fichiers ──► MakeInstaller ──► volume, image
 ```
 
 ### 6.2 Composants
@@ -197,9 +207,9 @@ retro68_makeinstaller/
 
 ### 7.1 Entrées
 
-- Le `.r` du script, qui inclut `InstallerScriptTypes.r` et l'en-tête de constantes ; il est écrit en ASCII, les chaînes destinées au Macintosh viennent de l'en-tête ou utilisent les échappements `\0xNN`.
-- La liste des fichiers : chemin sur le volume, fichier d'entrée, rôle (source d'atomes), symbole à générer.
-- Le nom du volume, le profil (`4x` ou `34`).
+- Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal, paquets, fichiers avec leur source MacBinary et leur dossier, suppressions. Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne.
+- Les fichiers MacBinary qu'il désigne, lus par la couche commune (note 13).
+- Le `.r` n'est plus écrit à la main : InstallerScript le produit, lisible, pour qu'on puisse le relire ; il inclut `InstallerScriptTypes.r` et l'en-tête de constantes. Le profil de compatibilité 3.4 n'est pas exposé par le kit pour l'instant.
 
 ### 7.2 En-tête de constantes généré
 
@@ -226,9 +236,7 @@ Les tailles des atomes et des paquets restent écrites par le `.r` à partir de 
 ### 7.4 Interface
 
 ```text
-InstallerScript kit.r -o "Mon Kit Script.bin" --volume "Mon Kit" --profile 4x
-                --file Mamba="Mon Kit:Mamba"=build/Mamba.bin ... [-I dir] [-D macro]
-                --constants build/kit-constants.h
+InstallerScript kit.yaml -o "Mon Kit Script.bin" [--rez build/kit.r] [--schema macinstaller.schema.json]
 ```
 
 Codes de retour : 0 succès, 1 erreur de compilation, 2 erreur de contrôle, 3 entrée invalide.
@@ -315,8 +323,10 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 ### A4 · InstallerScript
 
-- [ ] `InstallerScriptTypes.r` pour P1 ; en-tête de constantes ; contrôles du graphe ; détection des doublons.
-- Sortie : gabarits identiques aux octets d'Apple ; le script de A1-4x reproduit par l'outil.
+- [x] Kit en YAML : lecture par yaml-cpp, validation contre le schéma, erreurs avec ligne et colonne ([note 14](notes/14-kit-yaml-et-schema.md))
+- [ ] Traduction en `.r` : IDs, règles du contrat (frameworks 765, standard et 766, garde `checkFileRsrcForkExists`), en-tête de constantes ; `InstallerScriptTypes.r` pour P1, comme moteur interne.
+- [ ] Contrôles du script compilé : graphe, doublons, règles du profil.
+- Sortie : gabarits identiques aux octets d'Apple ; le kit de A1-4x, décrit en YAML, produit un script qui s'installe sous Snow avec le même résultat.
 
 ### A5 · MakeInstaller
 
@@ -391,3 +401,5 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 31 octobre 2026 | A2 fait en émulation, sauf redémarrage, System 7.1 et date réelle au format 4 (note 11). Contrat révisé : chemins de l'installation personnalisée, suppressions, version illisible ; quatre règles du profil P1. Fonctions `infn` liées par Retro68 ; questions 3 et 5 closes, 7 et 8 ouvertes ; deux risques ajoutés. |
 | 31 octobre 2026 | A0 fait : décisions de l'utilisateur (même version proposée pour réparation, fichier sans `vers` laissé tel quel) inscrites au contrat et vérifiées (note 12) ; règle de profil 5 (`checkFileRsrcForkExists` avant toute lecture du fork de ressources) ; registre de provenance. |
 | 31 octobre 2026 | A3 fait (note 13) : couche commune en C++17 sur libhfs, test unitaire, contre-épreuve hfsutils sur 19 fichiers. |
+| 31 octobre 2026 | Kits décrits en YAML validé par un JSON Schema, au lieu d'un `.r` écrit à la main ; A4 redécoupée ; yaml-cpp ajouté aux dépendances. |
+| 31 octobre 2026 | A4, première partie (note 14) : lecture et validation des kits par yaml-cpp et valijson. |

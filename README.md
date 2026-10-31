@@ -8,6 +8,7 @@ Outillage pour Retro68 qui produit des installeurs Macintosh classiques (System 
 | --- | --- |
 | [notes](notes/) | études et essais déjà menés, avec leur méthode et leurs limites ; sources et liens dans la [note 01](notes/01-references.md) |
 | [common](common/), [tests](tests/) | couche commune des outils en C++17 (MacBinary II, MacRoman, volumes HFS par libhfs) et ses tests |
+| [InstallerScript](InstallerScript/), [schema](schema/), [examples](examples/) | lecture et validation des kits en YAML, leur JSON Schema, un kit d'exemple |
 | [prototypes](prototypes/) | outils Python d'étude : codec des scripts, MacBinary, décompression `dcmp` 2 et 3, téléchargement depuis discmaster, banc d'installation sous Snow (`install-test/`, avec des fonctions `invc` et de règle en C pour Retro68) |
 
 Aucun binaire d'Apple n'est destiné à être publié : l'Installer est fourni par l'utilisateur.

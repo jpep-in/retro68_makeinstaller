@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../schema/macinstaller.schema.json
+# Sample kit: the editor completes and checks it, InstallerScript validates it.
+name: My Kit
+min-system: "6.0.7"
+
+packages:
+  - name: My Application
+    description: An application built with Retro68.
+    files:
+      - name: My Application
+        source: MyApplication.bin
+        folder: application
+
+  - name: Mamba
+    description: SMB volumes in the Finder.
+    restart: true
+    files:
+      - name: Mamba
+        source: Mamba.bin
+        folder: extensions
+    remove:
+      - name: Mamba (old version)   # the old version had another name
+        folder: extensions

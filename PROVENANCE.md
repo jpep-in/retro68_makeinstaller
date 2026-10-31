@@ -34,6 +34,8 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | [common/macroman.cpp](common/macroman.cpp) et son en-tête | table de correspondance MacRoman–Unicode, tirée du codec `mac_roman` de Python | les 128 points de code de la moitié haute | GPL-3.0-or-later |
 | [common/hfsvolume.cpp](common/hfsvolume.cpp) et son en-tête | interface `hfs.h` de libhfs, installée avec Retro68 ; `data.c` de libhfs, lu pour la conversion des dates | appels de l'interface publique ; aucune ligne de libhfs | GPL-3.0-or-later, lié à libhfs (GPL-2.0-or-later) |
 | [tests/unit-tests.cpp](tests/unit-tests.cpp), [hfs-roundtrip.cpp](tests/hfs-roundtrip.cpp), [crosscheck-hfsutils.py](tests/crosscheck-hfsutils.py) | — | — | GPL-3.0-or-later |
+| [schema/macinstaller.schema.json](schema/macinstaller.schema.json), [examples/sample/kit.yaml](examples/sample/kit.yaml) | JSON Schema draft-07 ; noms des dossiers spéciaux de l'Installer (Technical Guide 4.0.3) | faits du format seulement | GPL-3.0-or-later |
+| [InstallerScript/kit.cpp](InstallerScript/kit.cpp), [kit.h](InstallerScript/kit.h), [main.cpp](InstallerScript/main.cpp), [kit-schema.cpp.in](InstallerScript/kit-schema.cpp.in) | documentation de yaml-cpp et de valijson | appels de leurs interfaces publiques | GPL-3.0-or-later, lié à yaml-cpp (MIT) et valijson (BSD-2-Clause) |
 
 ## Outils et données employés, non inclus
 
@@ -43,6 +45,7 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | `snow-runner`, `scripts/partition-image.py`, ROM vidéo et images de System de la matrice | dépôt Mamba de l'utilisateur | GPL-3.0-or-later pour le code ; images et ROM hors dépôt | banc d'émulation |
 | Snow v1.5.0 | émulateur intégré à `snow-runner` | à relever en A8 | émulation |
 | QEMU (`qemu-system-m68k`) | installation locale | GPL-2.0 | `dcmp` 3 |
+| yaml-cpp 0.9.0, valijson 1.1.3 | Homebrew | MIT ; BSD-2-Clause | lecture et validation des kits |
 | Installer, scripts, Systems, ROM | supports de l'utilisateur | Apple, sous licence | essais seulement ; jamais dans le dépôt |
 
 ## Révisions
@@ -52,3 +55,4 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | 31 octobre 2026 | Rédaction (étape A0). En-têtes SPDX ajoutés à `mkkit.py`, `readtarget.py` et `run-cases.sh`. |
 | 31 octobre 2026 | Documents d'étude retirés du dépôt ; sources et liens dans la note 01 ; plan unique. |
 | 31 octobre 2026 | Outils C++ de l'étape A3, consignes des agents. |
+| 31 octobre 2026 | Schéma des kits, lecture et validation (A4, première partie). |

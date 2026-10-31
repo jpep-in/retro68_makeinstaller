@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Checks of the common layer. Usage: unit-tests WORK_FOLDER
+// Checks of the common layer and of kit loading. Usage: unit-tests WORK_FOLDER
 #include "error.h"
 #include "hfsvolume.h"
+#include "kit.h"
 #include "macbinary.h"
 #include "macroman.h"
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 
@@ -132,6 +134,53 @@ void testHfsVolume(const std::string& work)
     checkThrows([&] { reader.readFile("Too big"); }, "no partial file after a full volume");
 }
 
+// Loads a kit written to the work folder; returns the error text, or "".
+std::string kitError(const std::string& work, const std::string& yaml, Kit* kit = nullptr)
+{
+    const std::string path = work + "/kit.yaml";
+    std::ofstream(path) << yaml;
+    try {
+        Kit loaded = loadKit(path);
+        if (kit)
+            *kit = loaded;
+        return "";
+    } catch (const Error& e) {
+        return e.what();
+    }
+}
+
+void checkKitError(const std::string& work, const std::string& yaml, const std::string& expected)
+{
+    std::string error = kitError(work, yaml);
+    check(error.find(work + "/kit.yaml:" + expected) != std::string::npos,
+          "kit error \"" + expected + "\", got \"" + error + "\"");
+}
+
+void testKit(const std::string& work)
+{
+    const std::string header = "name: Mon Kit\nmin-system: \"6.0.7\"\npackages:\n";
+    Kit kit;
+    check(kitError(work,
+                   header + "  - name: Mamba\n    restart: true\n    files:\n"
+                            "      - { name: Mamba, source: Mamba.bin, folder: extensions, path: \"Mon Dossier:Sous\" }\n"
+                            "    remove:\n      - { name: Vieux Mamba, folder: extensions }\n",
+                   &kit)
+              .empty(),
+          "valid kit loads");
+    check(kit.packages.size() == 1 && kit.packages[0].restart && kit.packages[0].files[0].path == "Mon Dossier:Sous"
+              && kit.packages[0].removals[0].name == "Vieux Mamba" && kit.packages[0].files[0].place.line == 7,
+          "kit content and places");
+
+    checkKitError(work, header + "  - name: A\n    files:\n      - { name: A, source: a.bin, folder: extention }\n",
+                  "6:43: folder: Failed to match against any enum values");
+    checkKitError(work, header + "  - name: A\n    files:\n      - { name: A, folder: extensions }\n",
+                  "6:9: Missing required property 'source'");
+    checkKitError(work, header + "  - name: A\n    reboot: true\n", "4:5: Object contains a property");
+    checkKitError(work, header + "  - name: A\n    restart: yes\n", "5:14: restart: Value type not permitted");
+    checkKitError(work, header + "  - name: \"Caf\xC3\xA9 \xE6\x97\xA5\"\n", "4:11: \"Caf");
+    checkKitError(work, "name: [Kit\n", "2:1: ");
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -144,6 +193,7 @@ int main(int argc, char** argv)
         testMacRoman();
         testMacBinary();
         testHfsVolume(argv[1]);
+        testKit(argv[1]);
     } catch (const std::exception& e) {
         std::cerr << "FAIL unexpected error: " << e.what() << "\n";
         return 1;

@@ -33,9 +33,23 @@ target_include_directories(installer_common PUBLIC common)
 target_include_directories(installer_common SYSTEM PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/libhfs")
 target_link_libraries(installer_common PRIVATE libhfs)
 
+# InstallerScript reads kits in YAML and validates them against the schema,
+# built into the tool so that it always matches the one editors use.
+find_package(yaml-cpp REQUIRED)
+find_package(valijson REQUIRED)
+file(READ schema/macinstaller.schema.json KIT_SCHEMA)
+configure_file(InstallerScript/kit-schema.cpp.in kit-schema.cpp @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS schema/macinstaller.schema.json)
+add_library(installer_kit STATIC InstallerScript/kit.cpp "${CMAKE_CURRENT_BINARY_DIR}/kit-schema.cpp")
+target_include_directories(installer_kit PUBLIC InstallerScript)
+target_link_libraries(installer_kit PUBLIC installer_common PRIVATE yaml-cpp::yaml-cpp valijson)
+
+add_executable(InstallerScript InstallerScript/main.cpp)
+target_link_libraries(InstallerScript PRIVATE installer_kit)
+
 enable_testing()
 add_executable(unit-tests tests/unit-tests.cpp)
-target_link_libraries(unit-tests PRIVATE installer_common)
+target_link_libraries(unit-tests PRIVATE installer_kit)
 add_test(NAME unit-tests COMMAND unit-tests "${CMAKE_CURRENT_BINARY_DIR}/test-work")
 
 add_executable(hfs-roundtrip tests/hfs-roundtrip.cpp)

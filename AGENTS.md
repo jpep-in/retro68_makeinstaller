@@ -17,10 +17,11 @@ Ne jamais remplacer un composant plus récent ni perdre une donnée de l'utilisa
 
 - Lisible et maintenable par un humain. Commentaires utiles seulement : le pourquoi que le code ne montre pas, en une ligne ; une limite connue s'écrit `shortcut: <la limite>, <quand l'améliorer>`.
 - Suivre [Ponytail](https://github.com/DietrichGebert/ponytail) (`skills/ponytail/SKILL.md`, niveau « full ») : la plus petite modification complète, rien d'écrit « pour plus tard », pas de dépendance ajoutée pour quelques lignes ; une petite vérification pour toute logique non triviale. Ne jamais retirer une validation d'entrée ni une gestion d'erreur qui évite une perte de données.
-- Outils de l'hôte en C++17 avec CMake ; ils ne dépendent que d'une toolchain Retro68 installée (`Rez`, `libhfs`). Prototypes d'étude en Python dans [prototypes](prototypes/).
+- Outils de l'hôte en C++17 avec CMake ; ils dépendent d'une toolchain Retro68 installée (`Rez`, `libhfs`) et de yaml-cpp et valijson pour les kits. Un kit est un YAML validé par [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : toute nouvelle clé passe d'abord par le schéma. Prototypes d'étude en Python dans [prototypes](prototypes/).
 - Construire et tester :
 
   ```bash
+  brew install yaml-cpp valijson   # lecture et validation des kits
   cmake -S . -B build -DRETRO68_TOOLCHAIN=<toolchain Retro68>
   cmake --build build && ctest --test-dir build --output-on-failure
   ```
