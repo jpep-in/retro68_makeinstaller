@@ -1,0 +1,43 @@
+# Registre de provenance
+
+Pour chaque fichier du projet : qui l'a écrit, les sources consultées, ce qui en est repris, la licence. Étape A0 de [PLAN.md](PLAN.md) ; il sera relu avant toute publication (A8) et complété à chaque fichier ajouté.
+
+Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient des documents d'Apple se limite aux faits du format, nécessaires à l'interopérabilité avec l'Installer : types et IDs de ressources, ordre et taille des champs, noms et positions des drapeaux, clés des clauses de règle, numéros de format, valeurs observées dans les scripts. Les tables et le code qui les portent sont écrits pour le projet. Les sources et leurs liens sont dans la [note 01](notes/01-references.md).
+
+## Documents
+
+| Fichier | Écrit par | Sources consultées | Repris | Licence |
+| --- | --- | --- | --- | --- |
+| [README.md](README.md), [PLAN.md](PLAN.md), ce registre | le projet | celles que chaque document cite | noms de ressources, de drapeaux et de clauses, cités | celle du projet, à confirmer en A8 |
+| [notes](notes/) (textes, dont la [note 01](notes/01-references.md) des références) | le projet | celles que chaque note cite | identifiants, valeurs mesurées ; paraphrase des messages de l'Installer, sans citation longue | celle du projet |
+| [notes/captures](notes/captures/) | captures sous Snow | — | écrans de l'Installer d'Apple (interface et textes d'Apple) | preuves d'essai ; publication à décider en A8 |
+
+## Prototypes
+
+| Fichier | Sources consultées | Repris | Licence |
+| --- | --- | --- | --- |
+| [prototypes/installer-script.py](prototypes/installer-script.py) | « Installer 3.4 Scripting Guide », `InstallerTypes.r` 3.3 et 4.0.3, « Installer 4.0.3 Technical Guide » ; octets des scripts du corpus | faits du format : disposition de chaque ressource, noms et bits des drapeaux, clés et noms des clauses 1 à 27 ; aucune ligne des gabarits Rez | GPL-3.0-or-later |
+| [prototypes/macbinary.py](prototypes/macbinary.py) | spécification MacBinary II (1987, publique) | disposition de l'en-tête, CRC CCITT | GPL-3.0-or-later |
+| [prototypes/dcmp2.py](prototypes/dcmp2.py) | observation des ressources compressées du corpus (aucune source d'Apple, [note 06](notes/06-ressources-compressees-et-tomes.md)) | aucune donnée d'Apple stockée : la table par défaut est lue dans le System de l'utilisateur | GPL-3.0-or-later |
+| [prototypes/dcmp3-qemu.py](prototypes/dcmp3-qemu.py) | désassemblage du `dcmp` 3 de System 7.5 | convention d'appel déduite ; le code d'Apple est lu dans le fichier de l'utilisateur et exécuté tel quel, jamais stocké | GPL-3.0-or-later |
+| [prototypes/discmaster-fetch.py](prototypes/discmaster-fetch.py) | pages de discmaster.textfiles.com | — | GPL-3.0-or-later |
+| [prototypes/install-test/mkkit.py](prototypes/install-test/mkkit.py), [mkkit4.py](prototypes/install-test/mkkit4.py), [mkkit-a2.py](prototypes/install-test/mkkit-a2.py) | le codec ; script de System 7.5 du corpus | combinaisons de drapeaux observées chez Apple (`$E093`, `$C003`) ; type de code `infn` des exemples du SDK 4.0.3 | GPL-3.0-or-later |
+| [prototypes/install-test/version-functions.c](prototypes/install-test/version-functions.c) | « Installer 4.0.3 Technical Guide » (interfaces des fonctions de version et de règle) ; exemples « File Compare by Procedure » et « Install PowerMac » du SDK, lus seulement | convention d'appel C, disposition du bloc de paramètres d'une fonction de règle, redéclarée sous des noms propres ; aucune ligne des en-têtes ni des exemples | GPL-3.0-or-later |
+| [prototypes/install-test/snow-install.sh](prototypes/install-test/snow-install.sh), [run-cases.sh](prototypes/install-test/run-cases.sh), [readtarget.py](prototypes/install-test/readtarget.py) | options de `snow-runner` ; Inside Macintosh (carte du fork de ressources) | — | GPL-3.0-or-later |
+
+## Outils et données employés, non inclus
+
+| Élément | Origine | Licence | Emploi |
+| --- | --- | --- | --- |
+| Toolchain Retro68 : `Rez`, GCC 12.2.0 m68k, en-têtes, `libhfs` et hfsutils | [autc04/Retro68](https://github.com/autc04/Retro68), construite localement | celles de Retro68 et de ses composants (GPL-2.0-or-later pour libhfs et hfsutils) ; à relever en A8 | compilation des scripts et du code 68000, volumes HFS |
+| `snow-runner`, `scripts/partition-image.py`, ROM vidéo et images de System de la matrice | dépôt Mamba de l'utilisateur | GPL-3.0-or-later pour le code ; images et ROM hors dépôt | banc d'émulation |
+| Snow v1.5.0 | émulateur intégré à `snow-runner` | à relever en A8 | émulation |
+| QEMU (`qemu-system-m68k`) | installation locale | GPL-2.0 | `dcmp` 3 |
+| Installer, scripts, Systems, ROM | supports de l'utilisateur | Apple, sous licence | essais seulement ; jamais dans le dépôt |
+
+## Révisions
+
+| Date | Révision |
+| --- | --- |
+| 31 octobre 2026 | Rédaction (étape A0). En-têtes SPDX ajoutés à `mkkit.py`, `readtarget.py` et `run-cases.sh`. |
+| 31 octobre 2026 | Documents d'étude retirés du dépôt ; sources et liens dans la note 01 ; plan unique. |
