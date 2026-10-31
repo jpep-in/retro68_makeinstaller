@@ -1,7 +1,8 @@
 # Study material (Apple, third parties, user media): kept locally,
-# never published; sources and links in notes/00-references.md.
+# never published; sources and links in notes/01-references.md.
 /references/
 
 .DS_Store
+.idea/
 __pycache__/
 /build/
