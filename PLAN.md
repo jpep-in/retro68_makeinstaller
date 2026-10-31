@@ -1,6 +1,6 @@
 # Plan de développement de MakeInstaller
 
-Plan en vigueur, révisé le 31 octobre 2026 après les essais des notes 09 à 12. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
+Plan en vigueur, révisé le 31 octobre 2026 après les essais des notes 09 à 15. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
 
 ## 1. Objet et périmètre
 
@@ -87,7 +87,7 @@ Hors périmètre : polices (`inff`), boot blocks (`inbb`), action atoms (`inaa`)
 | **Frameworks 765 et 766** | `infr` 765 : framework global, évalué avant les autres. `infr` 766 : framework de l'installation personnalisée ; ses règles appellent `AddCustomItem` pour chaque paquet affiché. Tout autre ID : framework de l'installation standard. |
 | **`leaveAloneIfNewer`** | Si la cible est plus récente : en Easy Install, rien n'est copié et l'utilisateur n'est pas prévenu ; en Custom Install, dialogue « Newer, Older or Cancel ». |
 | **Volume de distribution** | Volume HFS qui porte l'Installer, le script et les fichiers ; son nom est celui que portent les chemins sources des `infs`. |
-| **En-tête de constantes** | Fichier `.h` généré par InstallerScript (tailles, dates, versions, chaînes en MacRoman échappé), inclus par le `.r` du script. |
+| **Constantes des sources** | `#define` en tête du `.r` écrit par InstallerScript : tailles des forks, date de création et version (`vers` 1) de chaque fichier source. |
 
 ## 3. Contrat de protection
 
@@ -161,6 +161,7 @@ Le projet reste indépendant. Contributions générales proposées séparément 
 | C1 | `writeMacBinary()` : utiliser la date calculée depuis `SOURCE_DATE_EPOCH` | la variable est calculée puis ignorée (`ResourceFile.cc`, toujours présent en amont) |
 | C2 | Rez : avertir sur une ressource déclarée deux fois | la seconde remplace la première sans message (`RezWorld.cc`, toujours présent en amont) |
 | C3 | `ResourceFiles` : conserver nom, dates et drapeaux du Finder | facultatif, plus lourd |
+| C4 | Rez : compter un tableau vide imbriqué dans un tableau | `$$countof` d'un tableau vide rend le compte du dernier tableau de même nom dans la ressource (`ResourceCompiler.cc`, [note 15](notes/15-generation-du-script.md)) |
 
 L'intégration de MakeInstaller dans Retro68 ne sera proposée qu'après la qualification d'un exemple, par une discussion préalable avec le mainteneur.
 
@@ -172,7 +173,7 @@ L'intégration de MakeInstaller dans Retro68 ne sera proposée qu'après la qual
 kit.yaml + schéma ──► InstallerScript : validation, lecture des fichiers, règles du contrat
                            │
                            ▼
-            kit.r + kit-constants.h + InstallerScriptTypes.r ──► Rez ──► script (kajr)
+            kit.r (constantes en tête) + InstallerScriptTypes.r ──► Rez ──► script (kajr)
                            │                                                  │
                            └────────── contrôles du script compilé ◄──────────┘
 Installer d'Apple, script, fichiers ──► MakeInstaller ──► volume, image
@@ -182,8 +183,8 @@ Installer d'Apple, script, fichiers ──► MakeInstaller ──► volume, im
 
 | Composant | Rôle | Construit sur |
 | --- | --- | --- |
-| `InstallerScriptTypes.r` | définitions Rez de nos profils : `infs`, `intf` 0/1, `infa` 0/1, `inra` 0/1, `inpk`, `icmt`, `inrl` (clauses 3.x et 4.x dont `AddCustomItem`), `infr`, `indo`, `invs`, `invc`, `inrf` ; constantes de drapeaux, clés, dossiers spéciaux, IDs 765/766 | rédigées d'après les guides et vérifiées sur les octets d'Apple |
-| `InstallerScript` | lit la liste des fichiers ; produit l'en-tête de constantes (tailles des forks, dates, versions BCD lues dans `vers` 1, chaînes en MacRoman échappé) ; appelle Rez ; relit le script compilé et contrôle le graphe | prototype Python, puis C++17 |
+| `InstallerScriptTypes.r` | définitions Rez de nos profils. Écrites : `infs`, `intf` 0/1, `infa` 0/1, `inpk`, `icmt`, `inrl` (les 27 clauses), `infr`, drapeaux en valeurs nommées. À venir avec A1 et P2 : `inra` 0/1, `indo`, `invs`, `invc`, `inrf` | rédigées d'après le codec et les guides, vérifiées sur les octets des scripts d'Apple ([note 15](notes/15-generation-du-script.md)) |
+| `InstallerScript` | lit le kit et ses fichiers sources ; écrit le `.r` du script (constantes des sources, ressources, règles du contrat, chaînes en MacRoman échappé) ; appelle Rez ; relit le script compilé et contrôle le graphe (à venir) | C++17 |
 | `MakeInstaller` | lit les fichiers d'entrée (MacBinary II validé), formate le volume, crée l'arborescence, copie les forks bruts et les métadonnées, place l'Installer et le script, relit le volume, enveloppe éventuellement en image partitionnée | libhfs |
 | Fonctions `infn` | fonctions de version (`invc`) et de règle (`inrf`) : lecteurs de version de ressources (par exemple les quatre octets qui suivent le nom d'un driver `.MPP`), détection d'une version illisible ; ressources de code `infn` du script, comme dans les exemples du SDK 4.0.3 | code 68000 lié par Retro68 en ressource plate (`--mac-flat`), inclus par Rez (`$$read`) ; prototype dans la [note 11](notes/11-paquets-dialogue-et-invc.md) |
 | `add_installer()` | fonction CMake | `add_custom_command`, `add_custom_target` |
@@ -209,21 +210,20 @@ retro68_makeinstaller/
 
 - Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal, paquets, fichiers avec leur source MacBinary et leur dossier, suppressions. Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne.
 - Les fichiers MacBinary qu'il désigne, lus par la couche commune (note 13).
-- Le `.r` n'est plus écrit à la main : InstallerScript le produit, lisible, pour qu'on puisse le relire ; il inclut `InstallerScriptTypes.r` et l'en-tête de constantes. Le profil de compatibilité 3.4 n'est pas exposé par le kit pour l'instant.
+- Le `.r` n'est plus écrit à la main : InstallerScript le produit, lisible, pour qu'on puisse le relire ; il inclut `InstallerScriptTypes.r` et commence par les constantes des sources. Le profil de compatibilité 3.4 n'est pas exposé par le kit pour l'instant.
 
-### 7.2 En-tête de constantes généré
+### 7.2 Script produit
 
-Pour chaque fichier : taille du fork de données, taille du fork de ressources, date de création (valeur HFS brute, secondes paires), type, creator, version BCD de `vers` 1 (ou absence signalée), chemin source complet en MacRoman échappé. Exemple de forme :
+Le `.r` commence par les constantes de chaque fichier source : taille du fork de données, taille du fork de ressources, date de création (valeur HFS brute), version lue dans `vers` 1 (0 sans `vers`, avec un avertissement) :
 
 ```c
-#define kFile_Mamba_DataSize   0
-#define kFile_Mamba_RsrcSize   48212
-#define kFile_Mamba_CrDate     0xDA4B2C00
-#define kFile_Mamba_Vers       0x00708000
-#define kFile_Mamba_Source     "Mamba Kit:Mamba"
+#define kMambaDataSize 0
+#define kMambaRsrcSize 48212
+#define kMambaCreated 0xDA4B2C00
+#define kMambaVersion 0x00708000
 ```
 
-Les tailles des atomes et des paquets restent écrites par le `.r` à partir de ces constantes ; aucune valeur sentinelle n'est cherchée après compilation.
+Les tailles des atomes et des paquets s'écrivent à partir de ces constantes ; aucune valeur sentinelle n'est cherchée après compilation. Viennent ensuite, pour chaque paquet, ses `intf`, ses atomes et son `inpk`, puis les règles du contrat : faits sur chaque fichier copié (framework 765, avec la garde de la règle 5), installation standard (framework 1, un ensemble `pickFirst` par paquet), installation personnalisée (framework 766). Les fichiers sources sont à la racine du disque de distribution, qui porte le nom du kit, sous le nom du fichier qu'ils installent. La forme exacte et ses essais sont dans la [note 15](notes/15-generation-du-script.md).
 
 ### 7.3 Contrôles du script compilé
 
@@ -236,10 +236,10 @@ Les tailles des atomes et des paquets restent écrites par le `.r` à partir de 
 ### 7.4 Interface
 
 ```text
-InstallerScript kit.yaml -o "Mon Kit Script.bin" [--rez build/kit.r] [--schema macinstaller.schema.json]
+InstallerScript kit.yaml -o "Mon Kit Script.bin" [--rez build/kit.r]
 ```
 
-Codes de retour : 0 succès, 1 erreur de compilation, 2 erreur de contrôle, 3 entrée invalide.
+Le schéma est intégré à l'outil. Le `.r` est écrit à côté du script, sauf si `--rez` donne un autre chemin. Codes de retour : 0 succès, 1 erreur de compilation, 2 erreur de contrôle (à venir), 3 entrée invalide.
 
 ## 8. Spécification de MakeInstaller
 
@@ -324,9 +324,9 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 ### A4 · InstallerScript
 
 - [x] Kit en YAML : lecture par yaml-cpp, validation contre le schéma, erreurs avec ligne et colonne ([note 14](notes/14-kit-yaml-et-schema.md))
-- [ ] Traduction en `.r` : IDs, règles du contrat (frameworks 765, standard et 766, garde `checkFileRsrcForkExists`), en-tête de constantes ; `InstallerScriptTypes.r` pour P1, comme moteur interne.
+- [x] Traduction en `.r` : IDs, règles du contrat (frameworks 765, standard et 766, garde `checkFileRsrcForkExists`), constantes des sources ; `InstallerScriptTypes.r` pour P1, comme moteur interne ; types identiques aux octets de 5 355 ressources d'Apple, cas du contrat A0 rejoués sous Snow depuis un kit en YAML ([note 15](notes/15-generation-du-script.md))
 - [ ] Contrôles du script compilé : graphe, doublons, règles du profil.
-- Sortie : gabarits identiques aux octets d'Apple ; le kit de A1-4x, décrit en YAML, produit un script qui s'installe sous Snow avec le même résultat.
+- Sortie : gabarits identiques aux octets d'Apple ; le kit de A1-4x, décrit en YAML, produit un script qui s'installe sous Snow avec le même résultat. Atteinte le 31 octobre 2026 pour les gabarits et pour les cas du contrat A0, qui remplacent ceux de A1-4x (note 15) ; restent les contrôles du script compilé.
 
 ### A5 · MakeInstaller
 
@@ -377,6 +377,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 6. L'Installer 4.0.3 sur un Plus de 1 ou 2 Mo ?
 7. Le dossier « Installer Temp » reste-t-il sous System 6.0.7 quand l'Installer est lancé depuis le vrai Finder ?
 8. Une préférence `inpr` peut-elle faire proposer la bonne destination sous System 7, où l'Installer propose le disque de démarrage ?
+9. Comment exiger `min-system` : `checkFileVersion` sur le System de la cible (`special-macs:System`), ou `checkGestalt` `'sysv'` du System actif ? Le kit le décrit déjà ; le script ne le vérifie pas encore.
 
 ## 14. Sources
 
@@ -403,3 +404,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 31 octobre 2026 | A3 fait (note 13) : couche commune en C++17 sur libhfs, test unitaire, contre-épreuve hfsutils sur 19 fichiers. |
 | 31 octobre 2026 | Kits décrits en YAML validé par un JSON Schema, au lieu d'un `.r` écrit à la main ; A4 redécoupée ; yaml-cpp ajouté aux dépendances. |
 | 31 octobre 2026 | A4, première partie (note 14) : lecture et validation des kits par yaml-cpp et valijson. |
+| 31 octobre 2026 | A4, deuxième partie (note 15) : `InstallerScriptTypes.r` vérifié sur les scripts d'Apple, script écrit et compilé par InstallerScript, cas du contrat A0 rejoués sous Snow ; constantes en tête du `.r` au lieu d'un en-tête séparé ; contribution C4 et question 9 ajoutées. |

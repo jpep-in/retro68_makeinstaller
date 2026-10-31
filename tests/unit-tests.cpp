@@ -5,6 +5,7 @@
 #include "kit.h"
 #include "macbinary.h"
 #include "macroman.h"
+#include "resourcefork.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -89,6 +90,49 @@ void testMacBinary()
     checkThrows([&] { readMacBinary(bad(70, 'x')); }, "header CRC");
     checkThrows([&] { readMacBinary(bad(74, 1)); }, "byte 74");
     checkThrows([&] { readMacBinary(std::vector<std::uint8_t>(good.begin(), good.end() - 200)); }, "truncated file");
+}
+
+// A fork holding one resource: header, data, then the map with one type
+// and one reference.
+std::vector<std::uint8_t> oneResourceFork(std::uint32_t type, std::int16_t id, const std::vector<std::uint8_t>& data)
+{
+    std::vector<std::uint8_t> fork(16);
+    auto put = [&](std::size_t at, std::uint32_t value, int size) {
+        if (fork.size() < at + size)
+            fork.resize(at + size);
+        for (int k = 0; k < size; ++k)
+            fork[at + k] = static_cast<std::uint8_t>(value >> (8 * (size - 1 - k)));
+    };
+    const std::size_t map = 16 + 4 + data.size();
+    put(0, 16, 4);
+    put(4, map, 4);
+    put(16, data.size(), 4);
+    fork.insert(fork.end(), data.begin(), data.end());
+    put(map + 24, 28, 2);                 // type list, from the map
+    put(map + 26, 50, 2);                 // name list
+    put(map + 28, 0, 2);                  // one type
+    put(map + 30, type, 4);
+    put(map + 34, 0, 2);                  // one reference
+    put(map + 36, 10, 2);                 // reference list, from the type list
+    put(map + 38, static_cast<std::uint16_t>(id), 2);
+    put(map + 40, 0xFFFF, 2);             // no name
+    put(map + 42, 0, 4);                  // attributes, data at offset 0
+    put(map + 46, 0, 4);
+    return fork;
+}
+
+void testResourceFork()
+{
+    const std::uint32_t vers = 0x76657273;
+    const std::vector<std::uint8_t> data = {0x02, 0x00, 0x80, 0x00, 0x00, 0x00};
+    std::vector<std::uint8_t> fork = oneResourceFork(vers, 1, data);
+    check(findResource(fork, vers, 1) == data, "resource found");
+    check(!findResource(fork, vers, 2) && !findResource(fork, 0x54455854, 1), "other ID or type not found");
+    check(!findResource({}, vers, 1), "empty fork holds nothing");
+    checkThrows([&] { findResource(std::vector<std::uint8_t>(fork.begin(), fork.end() - 10), vers, 1); },
+                "truncated map");
+    fork[19] = 0xFF; // data length past the end
+    checkThrows([&] { findResource(fork, vers, 1); }, "data past the end");
 }
 
 void testHfsVolume(const std::string& work)
@@ -192,6 +236,7 @@ int main(int argc, char** argv)
     try {
         testMacRoman();
         testMacBinary();
+        testResourceFork();
         testHfsVolume(argv[1]);
         testKit(argv[1]);
     } catch (const std::exception& e) {

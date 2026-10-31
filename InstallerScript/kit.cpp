@@ -16,12 +16,12 @@ namespace makeinstaller {
 
 extern const char* const kKitSchema; // schema/macinstaller.schema.json, built in by CMake
 
-namespace {
-
-std::string at(const Place& p)
+std::string where(const Place& p)
 {
     return p.file + ":" + std::to_string(p.line) + ":" + std::to_string(p.column) + ": ";
 }
+
+namespace {
 
 Place placeOf(const std::string& file, const YAML::Node& node)
 {
@@ -52,7 +52,7 @@ std::string macRoman(const std::string& file, const YAML::Node& node)
     try {
         return utf8ToMacRoman(node.as<std::string>());
     } catch (const Error& e) {
-        throw Error(at(placeOf(file, node)) + e.what());
+        throw Error(where(placeOf(file, node)) + e.what());
     }
 }
 
@@ -80,7 +80,7 @@ Kit loadKit(const std::string& path)
     } catch (const YAML::BadFile&) {
         throw Error(path + ": cannot open");
     } catch (const YAML::Exception& e) {
-        throw Error(at({path, e.mark.line + 1, e.mark.column + 1}) + e.msg);
+        throw Error(where({path, e.mark.line + 1, e.mark.column + 1}) + e.msg);
     }
 
     valijson::Schema schema;
@@ -97,7 +97,7 @@ Kit loadKit(const std::string& path)
             if (e.description.rfind("Failed to validate", 0) == 0)
                 continue;
             std::string key = e.jsonPointer.substr(e.jsonPointer.rfind('/') + 1);
-            message += (message.empty() ? "" : "\n") + at(placeOf(path, nodeAt(doc, e.jsonPointer)))
+            message += (message.empty() ? "" : "\n") + where(placeOf(path, nodeAt(doc, e.jsonPointer)))
                        + (key.empty() || std::isdigit(static_cast<unsigned char>(key[0])) ? "" : key + ": ")
                        + e.description;
         }

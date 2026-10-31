@@ -21,7 +21,7 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | [prototypes/dcmp2.py](prototypes/dcmp2.py) | observation des ressources compressées du corpus (aucune source d'Apple, [note 06](notes/06-ressources-compressees-et-tomes.md)) | aucune donnée d'Apple stockée : la table par défaut est lue dans le System de l'utilisateur | GPL-3.0-or-later |
 | [prototypes/dcmp3-qemu.py](prototypes/dcmp3-qemu.py) | désassemblage du `dcmp` 3 de System 7.5 | convention d'appel déduite ; le code d'Apple est lu dans le fichier de l'utilisateur et exécuté tel quel, jamais stocké | GPL-3.0-or-later |
 | [prototypes/discmaster-fetch.py](prototypes/discmaster-fetch.py) | pages de discmaster.textfiles.com | — | GPL-3.0-or-later |
-| [prototypes/install-test/mkkit.py](prototypes/install-test/mkkit.py), [mkkit4.py](prototypes/install-test/mkkit4.py), [mkkit-a2.py](prototypes/install-test/mkkit-a2.py) | le codec ; script de System 7.5 du corpus | combinaisons de drapeaux observées chez Apple (`$E093`, `$C003`) ; type de code `infn` des exemples du SDK 4.0.3 | GPL-3.0-or-later |
+| [prototypes/install-test/mkkit.py](prototypes/install-test/mkkit.py), [mkkit4.py](prototypes/install-test/mkkit4.py), [mkkit-a2.py](prototypes/install-test/mkkit-a2.py), [mkkit-yaml.py](prototypes/install-test/mkkit-yaml.py) | le codec ; script de System 7.5 du corpus | combinaisons de drapeaux observées chez Apple (`$E093`, `$C003`) ; type de code `infn` des exemples du SDK 4.0.3 | GPL-3.0-or-later |
 | [prototypes/install-test/version-functions.c](prototypes/install-test/version-functions.c) | « Installer 4.0.3 Technical Guide » (interfaces des fonctions de version et de règle) ; exemples « File Compare by Procedure » et « Install PowerMac » du SDK, lus seulement | convention d'appel C, disposition du bloc de paramètres d'une fonction de règle, redéclarée sous des noms propres ; aucune ligne des en-têtes ni des exemples | GPL-3.0-or-later |
 | [prototypes/install-test/snow-install.sh](prototypes/install-test/snow-install.sh), [run-cases.sh](prototypes/install-test/run-cases.sh), [readtarget.py](prototypes/install-test/readtarget.py) | options de `snow-runner` ; Inside Macintosh (carte du fork de ressources) | — | GPL-3.0-or-later |
 
@@ -36,6 +36,10 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | [tests/unit-tests.cpp](tests/unit-tests.cpp), [hfs-roundtrip.cpp](tests/hfs-roundtrip.cpp), [crosscheck-hfsutils.py](tests/crosscheck-hfsutils.py) | — | — | GPL-3.0-or-later |
 | [schema/macinstaller.schema.json](schema/macinstaller.schema.json), [examples/sample/kit.yaml](examples/sample/kit.yaml) | JSON Schema draft-07 ; noms des dossiers spéciaux de l'Installer (Technical Guide 4.0.3) | faits du format seulement | GPL-3.0-or-later |
 | [InstallerScript/kit.cpp](InstallerScript/kit.cpp), [kit.h](InstallerScript/kit.h), [main.cpp](InstallerScript/main.cpp), [kit-schema.cpp.in](InstallerScript/kit-schema.cpp.in) | documentation de yaml-cpp et de valijson | appels de leurs interfaces publiques | GPL-3.0-or-later, lié à yaml-cpp (MIT) et valijson (BSD-2-Clause) |
+| [RIncludes/InstallerScriptTypes.r](RIncludes/InstallerScriptTypes.r) | le codec ([prototypes/installer-script.py](prototypes/installer-script.py)), « Installer 3.4 Scripting Guide », « Installer 4.0.3 Technical Guide » ; grammaire du Rez de Retro68 | faits du format : disposition des ressources, noms et bits des drapeaux, clés et noms des clauses ; écrit sans ouvrir les `InstallerTypes.r` d'Apple, aucune ligne de leurs gabarits | GPL-3.0-or-later |
+| [InstallerScript/script.cpp](InstallerScript/script.cpp), [script.h](InstallerScript/script.h) | contrat de protection ([PLAN.md](PLAN.md), § 3) ; notes 10 à 12 ; préfixes `special-xxxx` du Technical Guide 4.0.3 | combinaisons de drapeaux observées chez Apple (`$E093`, `$C003`) ; types des dossiers spéciaux | GPL-3.0-or-later |
+| [common/resourcefork.cpp](common/resourcefork.cpp) et son en-tête | Inside Macintosh: More Macintosh Toolbox (carte du fork de ressources) | disposition de l'en-tête et de la carte | GPL-3.0-or-later |
+| [tests/check-templates.py](tests/check-templates.py), [check-script.py](tests/check-script.py) | le codec | — | GPL-3.0-or-later |
 
 ## Outils et données employés, non inclus
 
@@ -56,3 +60,4 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | 31 octobre 2026 | Documents d'étude retirés du dépôt ; sources et liens dans la note 01 ; plan unique. |
 | 31 octobre 2026 | Outils C++ de l'étape A3, consignes des agents. |
 | 31 octobre 2026 | Schéma des kits, lecture et validation (A4, première partie). |
+| 31 octobre 2026 | Types Rez, génération du script, lecteur de fork de ressources et leurs tests (A4, deuxième partie). |

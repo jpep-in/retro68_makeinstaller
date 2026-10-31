@@ -1,6 +1,6 @@
 # retro68_makeinstaller — consignes pour les agents
 
-Outillage pour Retro68 qui produit des installeurs Macintosh classiques : `InstallerScript` génère le script de l'Installer d'Apple (format 4.x, exécuté par l'Installer 4.0.3) depuis des sources Rez, `MakeInstaller` assemble l'Installer, le script et les fichiers dans une image disque, `add_installer()` relie les deux à CMake. Cibles : System 6.0.7 à 7.x, Macintosh Plus et SE/30.
+Outillage pour Retro68 qui produit des installeurs Macintosh classiques : `InstallerScript` génère le script de l'Installer d'Apple (format 4.x, exécuté par l'Installer 4.0.3) depuis un kit en YAML, en l'écrivant en Rez avec les types de `RIncludes/InstallerScriptTypes.r`, `MakeInstaller` assemble l'Installer, le script et les fichiers dans une image disque, `add_installer()` relie les deux à CMake. Cibles : System 6.0.7 à 7.x, Macintosh Plus et SE/30.
 
 ## Priorités
 
@@ -21,7 +21,7 @@ Ne jamais remplacer un composant plus récent ni perdre une donnée de l'utilisa
 - Construire et tester :
 
   ```bash
-  brew install yaml-cpp valijson   # lecture et validation des kits
+  brew install yaml-cpp valijson   # lecture et validation des kits ; les tests demandent aussi Python 3
   cmake -S . -B build -DRETRO68_TOOLCHAIN=<toolchain Retro68>
   cmake --build build && ctest --test-dir build --output-on-failure
   ```
@@ -44,4 +44,5 @@ Code, identifiants, commentaires, scripts et messages des programmes en anglais.
 - Études et essais : [notes](notes/README.md).
 - Provenance de chaque fichier : [PROVENANCE.md](PROVENANCE.md).
 - Couche commune des outils : [common](common/) ; tests et contre-épreuve hfsutils : [tests](tests/), [note 13](notes/13-couche-fichier-macbinary-hfs.md).
+- Script produit par InstallerScript et contrôle des types Rez : [note 15](notes/15-generation-du-script.md).
 - Banc d'installation sous Snow : [prototypes/install-test](prototypes/install-test/), méthode dans les notes 09 à 12.

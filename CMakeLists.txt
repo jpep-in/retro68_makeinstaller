@@ -11,8 +11,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(RETRO68_TOOLCHAIN "" CACHE PATH "Installed Retro68 toolchain (the folder holding bin/Rez and lib/libhfs.a)")
 find_path(HFS_INCLUDE_DIR hfs.h HINTS "${RETRO68_TOOLCHAIN}/include" NO_DEFAULT_PATH)
 find_library(HFS_LIBRARY hfs HINTS "${RETRO68_TOOLCHAIN}/lib" NO_DEFAULT_PATH)
-if(NOT HFS_INCLUDE_DIR OR NOT HFS_LIBRARY)
-    message(FATAL_ERROR "libhfs not found: set RETRO68_TOOLCHAIN to an installed Retro68 toolchain")
+find_program(REZ Rez HINTS "${RETRO68_TOOLCHAIN}/bin" NO_DEFAULT_PATH)
+if(NOT HFS_INCLUDE_DIR OR NOT HFS_LIBRARY OR NOT REZ)
+    message(FATAL_ERROR "libhfs or Rez not found: set RETRO68_TOOLCHAIN to an installed Retro68 toolchain")
 endif()
 add_library(libhfs STATIC IMPORTED)
 set_target_properties(libhfs PROPERTIES IMPORTED_LOCATION "${HFS_LIBRARY}")
@@ -24,10 +25,11 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# Common layer: MacRoman names, MacBinary II, HFS volumes.
+# Common layer: MacRoman names, MacBinary II, resource forks, HFS volumes.
 add_library(installer_common STATIC
     common/macroman.cpp
     common/macbinary.cpp
+    common/resourcefork.cpp
     common/hfsvolume.cpp)
 target_include_directories(installer_common PUBLIC common)
 target_include_directories(installer_common SYSTEM PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/libhfs")
@@ -40,17 +42,29 @@ find_package(valijson REQUIRED)
 file(READ schema/macinstaller.schema.json KIT_SCHEMA)
 configure_file(InstallerScript/kit-schema.cpp.in kit-schema.cpp @ONLY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS schema/macinstaller.schema.json)
-add_library(installer_kit STATIC InstallerScript/kit.cpp "${CMAKE_CURRENT_BINARY_DIR}/kit-schema.cpp")
+add_library(installer_kit STATIC
+    InstallerScript/kit.cpp
+    InstallerScript/script.cpp
+    "${CMAKE_CURRENT_BINARY_DIR}/kit-schema.cpp")
 target_include_directories(installer_kit PUBLIC InstallerScript)
 target_link_libraries(installer_kit PUBLIC installer_common PRIVATE yaml-cpp::yaml-cpp valijson)
 
+# The script is compiled by Rez with the types of RIncludes/.
 add_executable(InstallerScript InstallerScript/main.cpp)
 target_link_libraries(InstallerScript PRIVATE installer_kit)
+target_compile_definitions(InstallerScript PRIVATE
+    REZ_PATH="${REZ}" RINCLUDES_PATH="${CMAKE_CURRENT_SOURCE_DIR}/RIncludes")
 
 enable_testing()
 add_executable(unit-tests tests/unit-tests.cpp)
 target_link_libraries(unit-tests PRIVATE installer_kit)
 add_test(NAME unit-tests COMMAND unit-tests "${CMAKE_CURRENT_BINARY_DIR}/test-work")
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME templates COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-templates.py"
+    "${REZ}" "${CMAKE_CURRENT_BINARY_DIR}/test-work/templates")
+add_test(NAME script COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-script.py"
+    $<TARGET_FILE:InstallerScript> "${REZ}" "${CMAKE_CURRENT_BINARY_DIR}/test-work/script")
 
 add_executable(hfs-roundtrip tests/hfs-roundtrip.cpp)
 target_link_libraries(hfs-roundtrip PRIVATE installer_common)

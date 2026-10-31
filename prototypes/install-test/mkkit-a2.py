@@ -373,23 +373,24 @@ def case_policy(out, target, only=None, guard=False):
     return res, {}, [f"{out}/Payload.bin", f"{out}/Notes.bin"]
 
 
-out, kind = sys.argv[1], sys.argv[2]
-SRC_VOLUME = os.environ.get("SRC_VOLUME", "System 6.0.8")
-os.makedirs(out, exist_ok=True)
-if kind == "parent":
-    res, code, apps = case_parent(out)
-elif kind == "shared":
-    res, code, apps = case_shared(out)
-elif kind == "invc":
-    res, code, apps = case_invc(out, sys.argv[3], "--rule" in sys.argv[4:], "--no-invc" not in sys.argv[4:])
-elif kind == "infs-target":
-    res, code, apps = case_infs_target(out, sys.argv[3])
-elif kind == "policy":
-    res, code, apps = case_policy(out, sys.argv[3],
-                                  int(sys.argv[sys.argv.index("--only") + 1]) if "--only" in sys.argv else None,
-                                  "--guard" in sys.argv)
-else:
-    sys.exit(f"unknown case kind: {kind}")
-write_script(out, res, code)
-open(f"{out}/apps.txt", "w").write(",".join(apps))
-print("built", out, kind, " ".join(sys.argv[3:]))
+if __name__ == "__main__":
+    out, kind = sys.argv[1], sys.argv[2]
+    SRC_VOLUME = os.environ.get("SRC_VOLUME", "System 6.0.8")
+    os.makedirs(out, exist_ok=True)
+    if kind == "parent":
+        res, code, apps = case_parent(out)
+    elif kind == "shared":
+        res, code, apps = case_shared(out)
+    elif kind == "invc":
+        res, code, apps = case_invc(out, sys.argv[3], "--rule" in sys.argv[4:], "--no-invc" not in sys.argv[4:])
+    elif kind == "infs-target":
+        res, code, apps = case_infs_target(out, sys.argv[3])
+    elif kind == "policy":
+        res, code, apps = case_policy(out, sys.argv[3],
+                                      int(sys.argv[sys.argv.index("--only") + 1]) if "--only" in sys.argv else None,
+                                      "--guard" in sys.argv)
+    else:
+        sys.exit(f"unknown case kind: {kind}")
+    write_script(out, res, code)
+    open(f"{out}/apps.txt", "w").write(",".join(apps))
+    print("built", out, kind, " ".join(sys.argv[3:]))

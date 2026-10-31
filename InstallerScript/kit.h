@@ -14,6 +14,9 @@ struct Place {
     int column = 0;
 };
 
+// "file:line:column: ", the start of a message about that place.
+std::string where(const Place& p);
+
 // Names and texts are already MacRoman.
 struct KitFile {
     std::string name;

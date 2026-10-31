@@ -13,7 +13,7 @@
       "pattern": "^[^:]{1,27}$"
     },
     "min-system": {
-      "description": "Oldest System the kit installs on, as a quoted version: \"6.0.7\", \"7.1\". The Installer refuses older Systems with a message.",
+      "description": "Oldest System the kit installs on, as a quoted version: \"6.0.7\", \"7.1\". Not checked yet by the script: InstallerScript warns.",
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
     },
@@ -88,7 +88,7 @@
       "pattern": "^[^:]{1,31}$"
     },
     "folder": {
-      "description": "Where the file goes. The Installer finds the System Folder and its special folders by itself, under System 6 and System 7, in the user's language.",
+      "description": "Where the file goes. The Installer finds the System Folder and its special folders by itself, in the user's language; before System 7 it puts them all in the System Folder. InstallerScript does not support application and fonts yet.",
       "type": "string",
       "enum": [
         "target-disk",
