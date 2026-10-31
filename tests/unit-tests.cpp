@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Checks of the common layer. Usage: unit-tests WORK_FOLDER
+#include "error.h"
+#include "hfsvolume.h"
+#include "macbinary.h"
+#include "macroman.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <functional>
+#include <iostream>
+
+using namespace makeinstaller;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string& what)
+{
+    if (!ok) {
+        std::cerr << "FAIL " << what << "\n";
+        ++failures;
+    }
+}
+
+void checkThrows(const std::function<void()>& action, const std::string& what)
+{
+    try {
+        action();
+        check(false, what + " (no error)");
+    } catch (const Error&) {
+    }
+}
+
+std::vector<std::uint8_t> pattern(std::size_t size, std::uint8_t seed)
+{
+    std::vector<std::uint8_t> bytes(size);
+    for (std::size_t i = 0; i < size; ++i)
+        bytes[i] = static_cast<std::uint8_t>(seed + i * 7);
+    return bytes;
+}
+
+MacFile sample(const std::string& name, std::size_t dataSize, std::size_t rsrcSize)
+{
+    MacFile f;
+    f.name = name;
+    f.type = 0x54455854;    // TEXT
+    f.creator = 0x74747874; // ttxt
+    f.finderFlags = 0x2100;
+    f.locationV = -12;
+    f.locationH = 300;
+    f.created = 2871763200;  // 1995-01-01, raw
+    f.modified = 2887315200; // 1995-06-30: a summer date must not move by an hour
+    f.data = pattern(dataSize, 1);
+    f.rsrc = pattern(rsrcSize, 2);
+    return f;
+}
+
+void testMacRoman()
+{
+    check(utf8ToMacRoman("Syst\xC3\xA8me") == "Syst\x8F" "me", "UTF-8 to MacRoman");
+    check(macRomanToUtf8("Syst\x8F" "me") == "Syst\xC3\xA8me", "MacRoman to UTF-8");
+    std::string all;
+    for (int b = 1; b < 256; ++b)
+        all += static_cast<char>(b);
+    check(utf8ToMacRoman(macRomanToUtf8(all)) == all, "all 255 MacRoman bytes go there and back");
+    checkThrows([] { utf8ToMacRoman("\xE6\x97\xA5"); }, "character outside MacRoman");
+    checkThrows([] { utf8ToMacRoman("\xC3" "A"); }, "broken UTF-8 sequence");
+    checkThrows([] { checkHfsName(std::string(32, 'a')); }, "32-character name");
+    checkThrows([] { checkHfsName("a:b"); }, "name with a colon");
+    checkHfsName(std::string(31, 'a'));
+}
+
+void testMacBinary()
+{
+    for (std::size_t size : {0, 1, 127, 128, 129, 100000}) {
+        MacFile f = sample("Payload", size, size / 2 + 3);
+        check(readMacBinary(writeMacBinary(f)) == f, "MacBinary round trip, data fork " + std::to_string(size));
+    }
+    std::vector<std::uint8_t> good = writeMacBinary(sample("Payload", 10, 10));
+    auto bad = [&](std::size_t at, std::uint8_t value) {
+        std::vector<std::uint8_t> b = good;
+        b[at] = value;
+        return b;
+    };
+    checkThrows([&] { readMacBinary(bad(70, 'x')); }, "header CRC");
+    checkThrows([&] { readMacBinary(bad(74, 1)); }, "byte 74");
+    checkThrows([&] { readMacBinary(std::vector<std::uint8_t>(good.begin(), good.end() - 200)); }, "truncated file");
+}
+
+void testHfsVolume(const std::string& work)
+{
+    std::filesystem::create_directories(work);
+    const std::string image = work + "/volume.dsk";
+    HfsVolume::format(image, 819200, "Test Kit");
+
+    std::vector<MacFile> files = {
+        sample("Empty", 0, 0),
+        sample("Data only", 1, 0),
+        sample("Resource only", 0, 513),
+        sample("Both forks", 100000, 511),
+        sample(utf8ToMacRoman("\xC3\x89t\xC3\xA9 \xC3\xA0 l'\xC3\xA9tranger, version longue"), 3, 3),
+    };
+    files[0].created = 0xA5A5A5A5; // searched for in the image below
+    files[0].modified = 0x5A5A5A5A;
+    files[1].created = 0;
+    files[1].modified = 0xFFFFFFFF;
+    files[2].finderFlags = 0xFFFF;
+    files[3].locked = true;
+    files[3].type = 0;  // zero bytes in an OSType must survive
+    files[4].name.resize(31);
+
+    HfsVolume writer(image, true);
+    for (const MacFile& f : files)
+        writer.writeFile(f);
+    checkThrows([&] { writer.writeFile(sample("EMPTY", 1, 1)); }, "name taken, other case");
+    checkThrows([&] { writer.writeFile(sample("Too big", 900000, 0)); }, "volume full");
+    writer.close();
+
+    // Reading back through libhfs undoes any time zone shift of the write,
+    // so the raw dates are looked for in the catalog bytes themselves.
+    std::vector<std::uint8_t> disk = readFileBytes(image);
+    for (std::uint8_t b : {0xA5, 0x5A}) {
+        const std::uint8_t date[4] = {b, b, b, b};
+        check(std::search(disk.begin(), disk.end(), date, date + 4) != disk.end(), "raw date stored unchanged");
+    }
+
+    HfsVolume reader(image, false);
+    for (const MacFile& f : files)
+        check(reader.readFile(f.name) == f, "HFS round trip of \"" + macRomanToUtf8(f.name) + "\"");
+    checkThrows([&] { reader.readFile("Too big"); }, "no partial file after a full volume");
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    if (argc != 2) {
+        std::cerr << "usage: unit-tests WORK_FOLDER\n";
+        return 2;
+    }
+    try {
+        testMacRoman();
+        testMacBinary();
+        testHfsVolume(argv[1]);
+    } catch (const std::exception& e) {
+        std::cerr << "FAIL unexpected error: " << e.what() << "\n";
+        return 1;
+    }
+    std::cout << (failures ? "failed" : "all checks passed") << "\n";
+    return failures ? 1 : 0;
+}

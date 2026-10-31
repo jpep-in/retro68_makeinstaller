@@ -25,6 +25,16 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | [prototypes/install-test/version-functions.c](prototypes/install-test/version-functions.c) | « Installer 4.0.3 Technical Guide » (interfaces des fonctions de version et de règle) ; exemples « File Compare by Procedure » et « Install PowerMac » du SDK, lus seulement | convention d'appel C, disposition du bloc de paramètres d'une fonction de règle, redéclarée sous des noms propres ; aucune ligne des en-têtes ni des exemples | GPL-3.0-or-later |
 | [prototypes/install-test/snow-install.sh](prototypes/install-test/snow-install.sh), [run-cases.sh](prototypes/install-test/run-cases.sh), [readtarget.py](prototypes/install-test/readtarget.py) | options de `snow-runner` ; Inside Macintosh (carte du fork de ressources) | — | GPL-3.0-or-later |
 
+## Outils
+
+| Fichier | Sources consultées | Repris | Licence |
+| --- | --- | --- | --- |
+| [CMakeLists.txt](CMakeLists.txt), [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) | — | — | GPL-3.0-or-later |
+| [common/macbinary.cpp](common/macbinary.cpp) et son en-tête | spécification MacBinary II (1987, publique) | disposition de l'en-tête, CRC | GPL-3.0-or-later |
+| [common/macroman.cpp](common/macroman.cpp) et son en-tête | table de correspondance MacRoman–Unicode, tirée du codec `mac_roman` de Python | les 128 points de code de la moitié haute | GPL-3.0-or-later |
+| [common/hfsvolume.cpp](common/hfsvolume.cpp) et son en-tête | interface `hfs.h` de libhfs, installée avec Retro68 ; `data.c` de libhfs, lu pour la conversion des dates | appels de l'interface publique ; aucune ligne de libhfs | GPL-3.0-or-later, lié à libhfs (GPL-2.0-or-later) |
+| [tests/unit-tests.cpp](tests/unit-tests.cpp), [hfs-roundtrip.cpp](tests/hfs-roundtrip.cpp), [crosscheck-hfsutils.py](tests/crosscheck-hfsutils.py) | — | — | GPL-3.0-or-later |
+
 ## Outils et données employés, non inclus
 
 | Élément | Origine | Licence | Emploi |
@@ -41,3 +51,4 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | --- | --- |
 | 31 octobre 2026 | Rédaction (étape A0). En-têtes SPDX ajoutés à `mkkit.py`, `readtarget.py` et `run-cases.sh`. |
 | 31 octobre 2026 | Documents d'étude retirés du dépôt ; sources et liens dans la note 01 ; plan unique. |
+| 31 octobre 2026 | Outils C++ de l'étape A3, consignes des agents. |

@@ -186,10 +186,11 @@ retro68_makeinstaller/
   PLAN.md, PROVENANCE.md, README.md, LICENSE
   notes/, prototypes/
   RIncludes/InstallerScriptTypes.r
+  common/            couche commune : MacBinary, MacRoman, volumes HFS
   InstallerScript/   MakeInstaller/   functions/
   cmake/add_installer.cmake
   examples/Installer/
-  tests/             vecteurs publics synthétiques ; tests Apple facultatifs
+  tests/             test de la couche commune, hfs-roundtrip, contre-épreuve hfsutils
 ```
 
 ## 7. Spécification d'InstallerScript
@@ -249,7 +250,7 @@ Fichiers en MacBinary II : signature et CRC vérifiés, longueurs bornées, sect
 
 ### 8.3 Points à mesurer
 
-- Conversion des dates par libhfs (fuseau horaire, heure d'été) : garder la valeur HFS brute de bout en bout.
+- ~~Conversion des dates par libhfs (fuseau horaire, heure d'été)~~ : valeur HFS brute conservée par le passage en UTC ([note 13](notes/13-couche-fichier-macbinary-hfs.md)).
 - Comparaison des noms HFS : table de collation de libhfs, pas d'égalité d'octets ni de `tolower`.
 
 ## 9. Fonction CMake `add_installer()`
@@ -309,8 +310,8 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 ### A3 · Couche fichier
 
-- [ ] Lecteur MacBinary II validé, copie des forks bruts et métadonnées par libhfs, dates brutes, noms MacRoman et collation HFS.
-- Sortie : aucune perte sur les fichiers copiés, vérifiée par empreintes.
+- [x] Lecteur MacBinary II validé, copie des forks bruts et métadonnées par libhfs, dates brutes, noms MacRoman et collation HFS ([note 13](notes/13-couche-fichier-macbinary-hfs.md))
+- Sortie : aucune perte sur les fichiers copiés, vérifiée par relecture octet par octet et par hfsutils. Atteinte le 31 octobre 2026 ; dossiers et image partitionnée reportés en A5.
 
 ### A4 · InstallerScript
 
@@ -389,3 +390,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 31 octobre 2026 | A1-4x fait (note 10). Relecture : erreur d'`invc` distinguée de l'absence de `vers`, chemins qui contournent un paquet masqué, grammaire limitée pour les IDs et doublons, dates brutes sans normalisation imposée, image `.hda` vérifiée avant publication. |
 | 31 octobre 2026 | A2 fait en émulation, sauf redémarrage, System 7.1 et date réelle au format 4 (note 11). Contrat révisé : chemins de l'installation personnalisée, suppressions, version illisible ; quatre règles du profil P1. Fonctions `infn` liées par Retro68 ; questions 3 et 5 closes, 7 et 8 ouvertes ; deux risques ajoutés. |
 | 31 octobre 2026 | A0 fait : décisions de l'utilisateur (même version proposée pour réparation, fichier sans `vers` laissé tel quel) inscrites au contrat et vérifiées (note 12) ; règle de profil 5 (`checkFileRsrcForkExists` avant toute lecture du fork de ressources) ; registre de provenance. |
+| 31 octobre 2026 | A3 fait (note 13) : couche commune en C++17 sur libhfs, test unitaire, contre-épreuve hfsutils sur 19 fichiers. |

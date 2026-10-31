@@ -1,0 +1,46 @@
+# retro68_makeinstaller — consignes pour les agents
+
+Outillage pour Retro68 qui produit des installeurs Macintosh classiques : `InstallerScript` génère le script de l'Installer d'Apple (format 4.x, exécuté par l'Installer 4.0.3) depuis des sources Rez, `MakeInstaller` assemble l'Installer, le script et les fichiers dans une image disque, `add_installer()` relie les deux à CMake. Cibles : System 6.0.7 à 7.x, Macintosh Plus et SE/30.
+
+## Priorités
+
+Ne jamais remplacer un composant plus récent ni perdre une donnée de l'utilisateur, puis compatibilité System 6, puis simplicité, puis fonctionnalités. Le contrat de protection est la section 3 de [PLAN.md](PLAN.md) : toute règle de script le respecte.
+
+## Établir un résultat
+
+- Tout résultat porte son degré de certitude : constaté dans les sources, proposé, compilé, exécuté sur l'hôte, exécuté en émulation, validé sur matériel. Ce qui n'a pas été exécuté est dit.
+- Un essai significatif est consigné dans une note de [notes](notes/) : commande exacte, code de sortie, machine, System, mémoire, attendu, observé, limites, tableau des révisions.
+- Sous Snow, la cible ne se relit qu'après la sortie de l'Installer : avant, ses écritures peuvent rester dans le cache du volume.
+- Une case de la roadmap n'est cochée qu'avec un lien vers sa preuve. Le code et sa documentation changent ensemble.
+
+## Code
+
+- Lisible et maintenable par un humain. Commentaires utiles seulement : le pourquoi que le code ne montre pas, en une ligne ; une limite connue s'écrit `shortcut: <la limite>, <quand l'améliorer>`.
+- Suivre [Ponytail](https://github.com/DietrichGebert/ponytail) (`skills/ponytail/SKILL.md`, niveau « full ») : la plus petite modification complète, rien d'écrit « pour plus tard », pas de dépendance ajoutée pour quelques lignes ; une petite vérification pour toute logique non triviale. Ne jamais retirer une validation d'entrée ni une gestion d'erreur qui évite une perte de données.
+- Outils de l'hôte en C++17 avec CMake ; ils ne dépendent que d'une toolchain Retro68 installée (`Rez`, `libhfs`). Prototypes d'étude en Python dans [prototypes](prototypes/).
+- Construire et tester :
+
+  ```bash
+  cmake -S . -B build -DRETRO68_TOOLCHAIN=<toolchain Retro68>
+  cmake --build build && ctest --test-dir build --output-on-failure
+  ```
+
+## Interdits
+
+- Aucun push, aucune publication, aucun ajout de remote sans instruction explicite ; commits seulement quand la demande le prévoit, sur `develop`.
+- Aucun fichier ni aucune ligne d'Apple ou d'un tiers dans le dépôt : documentation, Installer, scripts, Systems, ROM restent dans le dossier local `references/`, ignoré par Git. Seuls les faits du format nécessaires à l'interopérabilité sont repris ; [PROVENANCE.md](PROVENANCE.md) les recense.
+- La documentation ne mentionne que ce qui est dans le dépôt ; les sources externes passent par leurs liens publics, dans la [note 01](notes/01-references.md).
+- Ne jamais modifier une image disque ouverte par un émulateur ; travailler sur des copies.
+- Aucun mot de passe ni secret dans le dépôt ou un journal.
+
+## Langues
+
+Code, identifiants, commentaires, scripts et messages des programmes en anglais. Documentation en français. Termes techniques d'Apple tels qu'Inside Macintosh et les guides de l'Installer les emploient.
+
+## Où trouver le reste
+
+- Plan, décisions, roadmap A0 à A8, risques, questions ouvertes : [PLAN.md](PLAN.md).
+- Études et essais : [notes](notes/README.md).
+- Provenance de chaque fichier : [PROVENANCE.md](PROVENANCE.md).
+- Couche commune des outils : [common](common/) ; tests et contre-épreuve hfsutils : [tests](tests/), [note 13](notes/13-couche-fichier-macbinary-hfs.md).
+- Banc d'installation sous Snow : [prototypes/install-test](prototypes/install-test/), méthode dans les notes 09 à 12.
