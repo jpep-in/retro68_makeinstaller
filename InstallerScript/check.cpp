@@ -2,8 +2,8 @@
 // The script is parsed into what the checks need: the references of each
 // resource, the flags and versions of file and resource atoms, the clauses
 // of rules, the code of the functions. Only the resource types and clauses
-// of profiles P1 and P2 are known; anything else is refused as outside the
-// profile.
+// of profiles P1 and P2, and the splash screens, are known; anything else is
+// refused as outside the profile.
 #include "check.h"
 
 #include "error.h"
@@ -26,7 +26,7 @@ constexpr std::uint32_t osType(const char (&text)[5])
 constexpr std::uint32_t kInfs = osType("infs"), kIntf = osType("intf"), kInfa = osType("infa"),
                         kInpk = osType("inpk"), kIcmt = osType("icmt"), kInrl = osType("inrl"),
                         kInfr = osType("infr"), kInra = osType("inra"), kInvc = osType("invc"),
-                        kInrf = osType("inrf"), kInfn = osType("infn");
+                        kInrf = osType("inrf"), kInfn = osType("infn"), kPict = osType("PICT");
 
 constexpr std::uint16_t kShowsOnCustom = 0x8000;
 constexpr std::uint16_t kCopy = 0x2000, kUseVersProcToCompare = 0x0080, kLeaveAloneIfNewer = 0x0080;
@@ -327,7 +327,11 @@ Script parse(const std::vector<Resource>& resources)
             s.ruleFunctions[r.id] = function(f, true);
         else if (r.type == kInfn)
             s.code[r.id] = r.data;
-        else
+        else if (r.type == kPict) {
+            // Its name and ID make a PICT a splash screen; the picture itself is not read.
+            if ((r.name != "Splash Screen" && r.name != "Color Splash Screen") || r.id <= 1024)
+                f.fail("a PICT other than \"Splash Screen\" or \"Color Splash Screen\", ID above 1024");
+        } else
             f.fail("resource type outside profiles P1 and P2");
     }
     return s;

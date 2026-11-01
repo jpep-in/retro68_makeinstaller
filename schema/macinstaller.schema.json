@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "name": {
-      "description": "Name of the kit, shown in the Installer's window title and given to the distribution disk.",
+      "description": "Name of the kit, given to the distribution disk: the script looks for its source files on a disk of this name. The Installer's window shows the name of the script file instead.",
       "type": "string",
       "pattern": "^[^:]{1,27}$"
     },
@@ -16,6 +16,24 @@
       "description": "Oldest System the kit installs on, as a quoted version: \"6.0.7\", \"7.1\". Not checked yet by the script: InstallerScript warns.",
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+    },
+    "splash": {
+      "description": "Splash screen: a picture the Installer shows when it opens, with an OK button, before Easy Install. Any text must be drawn in the picture. Without it, the Installer opens on Easy Install.",
+      "type": "object",
+      "required": ["black-and-white"],
+      "additionalProperties": false,
+      "properties": {
+        "black-and-white": {
+          "description": "PICT file, with its 512-byte header, as drawing programs and ImageMagick write it: \"Splash.pict\". At most 433 × 220 pixels. Looked for as a source file is.",
+          "type": "string",
+          "minLength": 1
+        },
+        "color": {
+          "description": "PICT file in color, shown instead of the black-and-white one on screens of 16 colors or grays or more. Same size limit; the system palette gives the best result.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
     },
     "packages": {
       "description": "Items of the Custom Install list. Easy Install installs every package whose files are absent or older on the target disk.",

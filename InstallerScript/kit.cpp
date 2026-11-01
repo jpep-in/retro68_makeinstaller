@@ -131,6 +131,12 @@ Kit loadKit(const std::string& path)
     Kit kit;
     kit.name = macRoman(path, doc["name"]);
     kit.minSystem = doc["min-system"] ? doc["min-system"].as<std::string>() : "";
+    if (const YAML::Node splash = doc["splash"]) {
+        const YAML::Node bw = splash["black-and-white"], color = splash["color"];
+        kit.splash = {bw.as<std::string>(), placeOf(path, bw)};
+        if (color)
+            kit.colorSplash = {color.as<std::string>(), placeOf(path, color)};
+    }
     for (const YAML::Node& p : doc["packages"]) {
         KitPackage package;
         package.name = macRoman(path, p["name"]);

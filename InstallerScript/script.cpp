@@ -5,7 +5,8 @@
 // and a copy of the rule function checkResource that reads the installed
 // resource. Framework 765 gathers facts about the target files and
 // resources, then the Easy Install framework (1) and the Custom Install
-// framework (766) decide on the package from those facts.
+// framework (766) decide on the package from those facts. The splash
+// screens, when the kit has them, are PICT resources.
 #include "script.h"
 
 #include "error.h"
@@ -110,6 +111,25 @@ std::string targetPath(const KitFile& f)
     return path;
 }
 
+// The picture of a PICT file: the file less its 512-byte header. Throws
+// Error for a file that holds no version 1 or 2 picture, or one larger than
+// the 433 × 220 pixels of the Installer's splash screen.
+std::vector<std::uint8_t> splashPicture(const KitPicture& p, const std::vector<std::string>& folders)
+{
+    std::vector<std::uint8_t> file = readFileBytes(sourcePath(p.source, p.place, folders));
+    auto word = [&](std::size_t at) { return static_cast<std::int16_t>(file[at] << 8 | file[at + 1]); };
+    // After the header: size, frame (top, left, bottom, right), version opcode.
+    const bool version1 = file.size() >= 524 && word(522) == 0x1101;
+    const bool version2 = file.size() >= 526 && word(522) == 0x0011 && word(524) == 0x02FF;
+    if (!version1 && !version2)
+        throw Error(where(p.place) + p.source + ": not a PICT file (a 512-byte header, then a picture)");
+    const int height = word(518) - word(514), width = word(520) - word(516);
+    if (width <= 0 || height <= 0 || width > 433 || height > 220)
+        throw Error(where(p.place) + p.source + ": the picture is " + std::to_string(width) + " × "
+                    + std::to_string(height) + " pixels; the Installer shows at most 433 × 220");
+    return std::vector<std::uint8_t>(file.begin() + 512, file.end());
+}
+
 // The first ID of the resources that a resource owns, or -1 if it can own
 // none: types DRVR, WDEF, MDEF, CDEF, PDEF and PACK, IDs 0 to 63, own the 32
 // IDs from $C000 + type code * $800 + ID * $20 (Inside Macintosh I-109).
@@ -195,6 +215,7 @@ public:
             next = writePackage(static_cast<int>(p), next);
         writeFunctions();
         writeRules();
+        writeSplash();
         out.rez = r.str();
         return out;
     }
@@ -382,11 +403,14 @@ private:
         return r << "resource '" << type << "' (" << id << ") ";
     }
 
-    // A code resource, in hexadecimal; COMMENT is plain ASCII.
-    void codeResource(int id, const std::vector<std::uint8_t>& bytes, const std::string& comment)
+    // A resource in hexadecimal, named NAME unless it is empty; COMMENT is
+    // plain ASCII.
+    void hexResource(const char (&type)[5], int id, const std::string& name, const std::vector<std::uint8_t>& bytes,
+                     const std::string& comment)
     {
-        out.resources.push_back({code("infn"), id});
-        r << "data 'infn' (" << id << ") { /* " << comment << " */\n";
+        out.resources.push_back({code(type), id});
+        r << "data '" << type << "' (" << id << (name.empty() ? "" : ", " + quoted(name)) << ") { /* " << comment
+          << " */\n";
         char byte[3];
         for (std::size_t line = 0; line < bytes.size(); line += 32) {
             r << "    $\"";
@@ -417,8 +441,8 @@ private:
                 continue;
             const bool driver = place == VersionPlace::afterDriverName;
             const Code& function = driver ? kDriverVersionCode : kHeaderVersionCode;
-            codeResource(id, std::vector<std::uint8_t>(function.bytes, function.bytes + function.size),
-                         driver ? "driverVersion" : "headerVersion");
+            hexResource("infn", id, "", std::vector<std::uint8_t>(function.bytes, function.bytes + function.size),
+                        driver ? "driverVersion" : "headerVersion");
             resource("invc", id) << "{ 'infn', " << id << ", 0, "
               << (driver ? "\"Version after a driver's name\"" : "\"Version in a code resource header\"") << " };\n";
         }
@@ -430,11 +454,27 @@ private:
             check.byName = t.kit->byName;
             check.version = t.version;
             check.name = t.kit->name;
-            codeResource(t.id, checkResourceCode(check), "checkResource, " + t.prefix.substr(1));
+            hexResource("infn", t.id, "", checkResourceCode(check), "checkResource, " + t.prefix.substr(1));
             for (int question = 1; question <= 4; ++question)
                 resource("inrf", questionID(t, question)) << "{ 'infn', " << t.id << ", " << question << ", 0, "
                   << quoted(t.label) << " };\n";
         }
+    }
+
+    // The Installer shows the PICT named "Splash Screen", ID above 1024, when
+    // it opens, or the one named "Color Splash Screen" on a screen of 16
+    // colors or more (Installer 4.0.3 Technical Guide, "Adding a Splash Screen").
+    void writeSplash()
+    {
+        if (kit.splash.source.empty())
+            return;
+        r << "\n/* Splash screen. */\n";
+        hexResource("PICT", 1025, "Splash Screen", splashPicture(kit.splash, folders), "black and white");
+        out.sourcePaths.push_back(sourcePath(kit.splash.source, kit.splash.place, folders));
+        if (kit.colorSplash.source.empty())
+            return;
+        hexResource("PICT", 1026, "Color Splash Screen", splashPicture(kit.colorSplash, folders), "color");
+        out.sourcePaths.push_back(sourcePath(kit.colorSplash.source, kit.colorSplash.place, folders));
     }
 
     static int questionID(const ResourceTarget& t, int question)

@@ -130,6 +130,36 @@ for what, kit, message in [
 result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
 check(result.returncode == 0, f"the script passes --check: {result.stderr}")
 
+
+def pict(width, height, version=1):
+    """A PICT file: a 512-byte header, then an empty picture of that size."""
+    opcodes = b"\x11\x01\xff" if version == 1 else b"\x00\x11\x02\xff\x0c\x00" + bytes(24) + b"\x00\xff"
+    body = struct.pack(">hhhhh", 10 + len(opcodes), 0, 0, height, width) + opcodes
+    return bytes(512) + body
+
+
+# Splash screens: the two PICTs the Installer looks for, the files less their header.
+for name, data in [("Splash.pict", pict(433, 220)), ("Color.pict", pict(300, 200, 2)),
+                   ("Big.pict", pict(434, 100)), ("Text.pict", bytes(600))]:
+    with open(f"{work}/{name}", "wb") as f:
+        f.write(data)
+SPLASH = "name: Test Kit\n{}packages:\n  - name: P\n    files: [{{ name: Payload, source: Payload.bin, folder: target-disk }}]\n"
+result = installer_script(SPLASH.format("splash: { black-and-white: Splash.pict, color: Color.pict }\n"))
+check(result.returncode == 0, f"kit with splash screens accepted: {result.stderr}")
+pictures = {(i, name): (attributes, data) for t, i, attributes, name, data in codec.resources(script) if t == "PICT"}
+check(pictures == {(1025, "Splash Screen"): (0, pict(433, 220)[512:]),
+                   (1026, "Color Splash Screen"): (0, pict(300, 200, 2)[512:])}, "the two splash screens")
+result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
+check(result.returncode == 0 and not result.stderr, f"the script with splash screens passes --check: {result.stderr}")
+for what, splash, message in [
+    ("picture too large", "{ black-and-white: Big.pict }", "the picture is 434 × 100 pixels"),
+    ("file that is not a PICT", "{ black-and-white: Text.pict }", "Text.pict: not a PICT file"),
+    ("missing picture", "{ black-and-white: Absent.pict }", "Absent.pict: not found in"),
+    ("color only", "{ color: Color.pict }", "black-and-white"),
+]:
+    result = installer_script(SPLASH.format(f"splash: {splash}\n"))
+    check(result.returncode == 3 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
+
 # The checks of the compiled script, on a small script written by hand and
 # on faulty variants of it.
 GOOD = """#include "InstallerScriptTypes.r"
@@ -157,6 +187,9 @@ for what, text, message in [
     ("missing target", GOOD.replace("0, 1000,\n", "0, 2000,\n"), "its target 'intf' 2000 is missing"),
     ("missing framework", GOOD.replace("resource 'infr' (766)", "resource 'infr' (767)"), "'infr' 766: missing"),
     ("package cycle", GOOD.replace("{ 'infa', 1000 }", "{ 'infa', 1000; 'inpk', 1000 }"), "form a cycle"),
+    ("splash screen", GOOD + "data 'PICT' (1025, \"Splash Screen\") { $\"0000\" };\n", None),
+    ("other picture", GOOD + "data 'PICT' (1025, \"Logo\") { $\"0000\" };\n", "a PICT other than"),
+    ("splash screen of a low ID", GOOD + "data 'PICT' (128, \"Splash Screen\") { $\"0000\" };\n", "ID above 1024"),
 ]:
     with open(f"{work}/hand.r", "w") as f:
         f.write(text)

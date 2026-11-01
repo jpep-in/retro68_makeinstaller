@@ -2,6 +2,9 @@
 # Sample kit: the editor completes and checks it, InstallerScript validates it.
 name: My Kit
 min-system: "6.0.7"
+splash:                         # optional: shown when the Installer opens
+  black-and-white: Splash.pict  # PICT file, at most 433 x 220 pixels
+  color: Splash color.pict      # optional: on screens of 16 colors or more
 
 packages:
   - name: My Application

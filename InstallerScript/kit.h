@@ -48,9 +48,17 @@ struct KitPackage {
     Place place;
 };
 
+// A PICT file of the host.
+struct KitPicture {
+    std::string source; // looked for as a file's source; empty when absent
+    Place place;
+};
+
 struct Kit {
     std::string name;
     std::string minSystem; // empty when absent
+    KitPicture splash;      // shown when the Installer opens
+    KitPicture colorSplash; // shown instead on screens of 16 colors or more
     std::vector<KitPackage> packages;
 };
 

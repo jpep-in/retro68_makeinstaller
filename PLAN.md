@@ -144,6 +144,7 @@ Le profil de compatibilité 3.4 ne peut donc pas tenir ce contrat en installatio
 | Description d'un kit | YAML validé par un JSON Schema ([schema/macinstaller.schema.json](schema/macinstaller.schema.json)) : le même schéma donne la complétion dans l'éditeur et la validation dans InstallerScript ; le `.r` est produit par l'outil, plus écrit à la main | pris le 31 octobre 2026, après essai dans CLion |
 | Dépendances | toolchain Retro68 installée : `Rez`, `libhfs.a`, `hfs.h`, fichier de toolchain ; aucune modification de Retro68 ; yaml-cpp pour lire les kits et valijson pour les valider, par Homebrew ([note 14](notes/14-kit-yaml-et-schema.md)) | pris |
 | Langage | prototypes en Python jusqu'à A2 ; outils en C++17 et CMake ensuite | pris |
+| Images de l'écran d'accueil | fichiers PICT ; un PNG se convertit par ImageMagick, InstallerScript ne convertit pas d'image | pris le 1er novembre 2026 par l'utilisateur ([note 21](notes/21-ecran-d-accueil.md)) |
 | Noms | `InstallerScript`, `MakeInstaller`, `add_installer()`, `InstallerScriptTypes.r`, `RetroInstaller` | pris |
 | Binaires et composants d'Apple | hors dépôt ; corpus local facultatif, identifié par empreinte | pris |
 | Licence du projet | GPL-3.0-or-later, compatible avec libhfs (GPL-2.0-or-later) | proposé, à confirmer en A8 |
@@ -216,7 +217,7 @@ retro68_makeinstaller/
 
 ### 7.1 Entrées
 
-- Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal, paquets, fichiers avec leur source MacBinary et leur dossier, suppressions, ressources du System (type, ID, nom, source, place de la version, remplacement par nom). Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne.
+- Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal, paquets, fichiers avec leur source MacBinary et leur dossier, suppressions, ressources du System (type, ID, nom, source, place de la version, remplacement par nom). Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne. Un écran d'accueil facultatif, en fichiers PICT ([note 21](notes/21-ecran-d-accueil.md)).
 - Les fichiers MacBinary qu'il désigne, lus par la couche commune (note 13). Une source relative est cherchée dans les dossiers que donne `--sources`, dans l'ordre, ou à côté du kit sans cette option ([note 17](notes/17-add-installer-et-exemple.md)).
 - Le `.r` n'est plus écrit à la main : InstallerScript le produit, lisible, pour qu'on puisse le relire ; il inclut `InstallerScriptTypes.r` et commence par les constantes des sources. Le profil de compatibilité 3.4 n'est pas exposé par le kit pour l'instant.
 
@@ -240,7 +241,7 @@ Pour une ressource du System (profil P2), le `.r` donne sa taille, celle des res
 InstallerScript relit le script compilé et ne le publie que s'il passe ces contrôles ; `--check` contrôle un script existant. Les contrôles lisent les octets, indépendamment du générateur ([note 15](notes/15-generation-du-script.md)) :
 
 - chaque ressource que le `.r` déclare est dans le script, une seule fois : Rez garde sans message la dernière de deux ressources de même ID (C2). Le `.r` étant écrit par l'outil, avec des IDs littéraux, la grammaire limitée et le prétraitement prévus pour un `.r` écrit à la main n'ont plus d'objet ;
-- types, formats et clauses hors profil refusés ; ressource lue jusqu'à son dernier octet ;
+- types, formats et clauses hors profil refusés, sauf les deux PICT de l'écran d'accueil ; ressource lue jusqu'à son dernier octet ;
 - références résolues (cibles et sources des atomes, parties et `icmt` des paquets, fichiers et paquets des règles, règles des frameworks) ; frameworks 1 et 766 présents ; pas de cycle de paquets ;
 - règles de profil 1, 2, 4 et 5 ([§ 3](#3-contrat-de-protection)). La règle 3 ne se lit pas dans les octets : le générateur place chaque suppression dans le paquet où le kit la déclare ;
 - profil P2 : un `inra` qui copie compare la version par `leaveAloneIfNewer` et un `invc` dont le code est l'une des fonctions de version de l'outil, octet pour octet ; chaque `inrf` appelle une copie de `checkResource`, identique hors de son bloc de paramètres, et pose une question connue ; règle 4 : le bloc lit la ressource, la place et la version qu'un `inra` copie et compare ;
@@ -364,6 +365,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 - [x] Kit en YAML : lecture par yaml-cpp, validation contre le schéma, erreurs avec ligne et colonne ([note 14](notes/14-kit-yaml-et-schema.md))
 - [x] Traduction en `.r` : IDs, règles du contrat (frameworks 765, standard et 766, garde `checkFileRsrcForkExists`), constantes des sources ; `InstallerScriptTypes.r` pour P1, comme moteur interne ; types identiques aux octets de 5 355 ressources d'Apple, cas du contrat A0 rejoués sous Snow depuis un kit en YAML ([note 15](notes/15-generation-du-script.md))
 - [x] Contrôles du script compilé : ressources gardées par Rez, références, règles du profil lisibles dans les octets ; option `--check` ([note 15](notes/15-generation-du-script.md))
+- [x] Écran d'accueil facultatif, noir et blanc et couleur, essayé de System 6.0.8 à Mac OS 8.1 ([note 21](notes/21-ecran-d-accueil.md))
 - Sortie : gabarits identiques aux octets d'Apple ; le kit de A1-4x, décrit en YAML, produit un script qui s'installe sous Snow avec le même résultat. Atteinte le 31 octobre 2026, avec les cas du contrat A0 à la place de ceux de A1-4x, qu'ils remplacent (note 15).
 
 ### A5 · MakeInstaller
@@ -416,8 +418,8 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 5. ~~Le framework 766 suffit-il à empêcher toute rétrogradation en installation personnalisée ?~~ Non : un sous-paquet visible ou un atome partagé mène encore à l'atome, et seul `leaveAloneIfNewer` le protège alors, par un dialogue dont une réponse rétrograde (note 11). Il faut les deux, et les règles de profil du [§ 3](#3-contrat-de-protection).
 6. L'Installer 4.0.3 sur un Plus de 1 ou 2 Mo ?
 7. Le dossier « Installer Temp » reste-t-il sous System 6.0.7 quand l'Installer est lancé depuis le vrai Finder ?
-8. Une préférence `inpr` peut-elle faire proposer la bonne destination quand l'Installer propose le disque de démarrage : sous System 7, et sous System 6.0.8 lancé depuis le Finder (note 16) ?
-9. Comment exiger `min-system` : `checkFileVersion` sur le System de la cible (`special-macs:System`), ou `checkGestalt` `'sysv'` du System actif ? Le kit le décrit déjà ; le script ne le vérifie pas encore.
+8. Une préférence `inpr` peut-elle faire proposer la bonne destination quand l'Installer propose le disque de démarrage : sous System 7, et sous System 6.0.8 lancé depuis le Finder (note 16) ? Selon le guide, l'`inpr` 300 peut désigner une fonction d'initialisation qui recommande le disque cible ; sans elle, l'Installer préfère le disque de démarrage (note 20).
+9. Comment exiger `min-system` : `checkFileVersion` sur le System de la cible (`special-macs:System`), ou `checkGestalt` `'sysv'` du System actif ? Le kit le décrit déjà ; le script ne le vérifie pas encore. Clauses possibles : `checkGestalt` et `reportSysError`, ou `checkFileVersion` et `reportVolError` (note 20).
 10. ~~Que fait « Installer Cleanup » (type `INIT`, creator `kajr`) que l'Installer laisse avec « Installer Temp » dans le System actif ?~~ Il retire « Installer Temp », puis lui-même, au démarrage qui suit l'installation, de 6.0.8 à Mac OS 8.1 ; la note 18 ne le voyait pas, faute de démonter le disque avant de le relire (note 19).
 
 ## 14. Sources
@@ -451,3 +453,5 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 1er novembre 2026 | A6 faite (note 17) : `add_installer()`, option `--sources` et fichier de dépendances des outils, exemple `examples/hello` installé et lancé sous Snow ; § 1.1 et § 9 réécrits ; installation dans la toolchain ajoutée à A8. |
 | 1er novembre 2026 | A7, première partie (note 18) : profil P2 écrit et essayé sous Snow ; contrat des ressources du System tranché par l'utilisateur, ressources possédées gardées ; § 3, § 6.2 et § 7 complétés ; deux risques et la question 10 ajoutés. |
 | 1er novembre 2026 | System 7 (note 19) : dossiers spéciaux trouvés et nommés par l'Installer d'après le System de la cible ; essais de A0 à A7 repassés sous 7.0.1, banc allégé sous 7.5.3 et Mac OS 8.1 ; System 7.1 écarté ; question 10 close, risque « Installer Temp » révisé, glossaire corrigé. |
+| 1er novembre 2026 | Inventaire du format 4 (note 20) : ressources et clauses prises en charge ou non ; pistes ajoutées aux questions 8 et 9. |
+| 1er novembre 2026 | Écran d'accueil (note 21) : clé `splash`, § 7.1 et § 7.3 complétés, case ajoutée à A4. |
