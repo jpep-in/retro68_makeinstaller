@@ -154,13 +154,14 @@ int main(int argc, char** argv)
             writeDepfile(depfile, output, inputs);
         }
 
-        std::size_t files = 0, removals = 0;
+        std::size_t files = 0, removals = 0, resources = 0;
         for (const KitPackage& p : kit.packages) {
             files += p.files.size();
             removals += p.removals.size();
+            resources += p.resources.size();
         }
         std::cout << macRomanToUtf8(kit.name) << ": " << kit.packages.size() << " packages, " << files << " files, "
-                  << removals << " removals\n";
+                  << removals << " removals, " << resources << " resources\n";
         return 0;
     } catch (const std::exception& e) { // Error, or a file system error
         std::cerr << e.what() << "\n";

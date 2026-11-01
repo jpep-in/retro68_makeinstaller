@@ -21,3 +21,13 @@ packages:
     remove:
       - name: Mamba (old version)   # the old version had another name
         folder: extensions
+
+  - name: My Driver
+    description: An Ethernet driver, in the System file.
+    resources:
+      - type: DRVR
+        id: 62
+        name: .ENET0
+        source: MyDriver.bin
+        version: after-driver-name  # the four bytes after the driver's name
+        by-name: true               # replaces the .ENET0 driver, whatever its ID

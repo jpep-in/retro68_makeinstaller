@@ -37,6 +37,7 @@ std::vector<Resource> readResources(const std::vector<std::uint8_t>& fork)
     const std::size_t dataStart = r.get(0, 4);
     const std::size_t map = r.get(4, 4);
     const std::size_t types = map + r.get(map + 24, 2);
+    const std::size_t names = map + r.get(map + 26, 2);
     const int typeCount = static_cast<std::int16_t>(r.get(types, 2)) + 1; // stored minus one
     for (int t = 0; t < typeCount; ++t) {
         const std::size_t entry = types + 2 + 8 * t;
@@ -49,8 +50,16 @@ std::vector<Resource> readResources(const std::vector<std::uint8_t>& fork)
             r.get(at + 4, 0); // the data must start inside the fork
             if (fork.size() - at - 4 < length)
                 throw Error("malformed resource fork: a resource runs past the end");
+            std::string name;
+            if (const std::size_t nameAt = r.get(ref + 2, 2); nameAt != 0xFFFF) {
+                const std::size_t start = names + nameAt, size = r.get(start, 1);
+                if (fork.size() - start - 1 < size)
+                    throw Error("malformed resource fork: a name runs past the end");
+                name.assign(fork.begin() + start + 1, fork.begin() + start + 1 + size);
+            }
             resources.push_back({r.get(entry, 4), static_cast<std::int16_t>(r.get(ref, 2)),
-                                 std::vector<std::uint8_t>(fork.begin() + at + 4, fork.begin() + at + 4 + length)});
+                                 std::vector<std::uint8_t>(fork.begin() + at + 4, fork.begin() + at + 4 + length),
+                                 name, static_cast<std::uint8_t>(r.get(ref + 4, 1))});
         }
     }
     return resources;

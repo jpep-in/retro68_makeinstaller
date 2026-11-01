@@ -1,6 +1,6 @@
 # Plan de développement de MakeInstaller
 
-Plan en vigueur, révisé le 1er novembre 2026 après les essais des notes 09 à 17. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
+Plan en vigueur, révisé le 1er novembre 2026 après les essais des notes 09 à 18. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
 
 ## 1. Objet et périmètre
 
@@ -42,7 +42,7 @@ Aucun livrable n'est un disque de démarrage : l'Installer s'ouvre depuis un Sys
 | Profil | Contenu | Statut |
 | --- | --- | --- |
 | **P1 · fichiers** | `infs`, `intf` (4.x), `infa`, `inpk`, `icmt`, `inrl`, `infr`, politique `invs` ; copie de fichiers à la racine, dans des dossiers ou des dossiers spéciaux, protection par version | premier objectif |
-| **P2 · ressources du System** | `inra` format 1 avec ressources possédées, `invc` (code 68000 construit par Retro68) pour la version des ressources, suppression par nom, `forceRestart`, `typeCrNeedNotMatch` et `tgtRequired` | après P1 |
+| **P2 · ressources du System** | `inra` format 1 avec ressources possédées, `invc` (code 68000 construit par Retro68) pour la version des ressources, suppression par nom, `forceRestart`, `typeCrNeedNotMatch` et `tgtRequired` | écrit et essayé sous Snow sur des ressources de test ([note 18](notes/18-ressources-du-system.md)) |
 | **P3 · kit réseau de Mamba** | produit qualifié à part, construit avec P1 et P2 | après P2 |
 | Profil de compatibilité **3.4** | même sous-ensemble en format 3.4 (`bbkr`) pour l'Installer 3.4.3, avec ses limites de protection | conservé, non prioritaire |
 
@@ -97,11 +97,22 @@ Le contrat se formule séparément pour chaque cas. L'étape A2 l'a vérifié po
 | Composant installé de même version | non réinstallé : l'atome remplacerait le fichier (note 10, cas v4), une règle `checkFileVersion` « déjà à jour » retire donc le paquet | **proposé pour réparation** (décision A0) : seul un composant strictement plus récent est masqué, par `checkFileVersion` sur la version source augmentée de un (`$02008001` pour `$02008000`) |
 | Composant installé plus récent | conservé, sans message (note 10, cas v2 ; note 11, y compris par un paquet parent ou un atome partagé) | **non proposé** (framework 766, note 10, cas c2). Atteint par un autre chemin, il déclenche avant toute écriture le dialogue « Plus récent, Plus ancien, Annuler », « Annuler » par défaut ; « Plus ancien » le rétrograde (note 11). Les règles de profil ci-dessous excluent ces chemins. |
 | Fichier présent sans ressource `vers` | l'atome le compte comme version 0 et le remplacerait (cas v5) : une règle le détecte avant (fichier présent par `checkFileDataForkExists` ou `checkFileRsrcForkExists`, sans `checkFileContainsRsrcByID` sur `'vers'` 1, cette clause précédée de `checkFileRsrcForkExists`, règle 5) ; **paquet non ajouté, message à l'écran** (décision A0, vérifiée par la [note 12](notes/12-contrat-a0-meme-version-et-sans-vers.md)) | **non proposé** (décision A0) ; un `invc` dédié seulement pour un composant dont la version est rangée ailleurs que dans `vers` 1 |
-| Ressource du System (P2) | comparée par `invc` | comparée par `invc` |
+| Ressource du System (P2) | tableau suivant | tableau suivant |
 | Version illisible (erreur de lecture) | conservé : l'`invc` renvoie `$FFFFFFFF` ; une fonction de règle retire le paquet et le dit dans l'écran de l'installation standard (note 11, cas i3 à i5) | non proposé, par la même fonction de règle dans le framework 766 (à vérifier) |
 | Suppression liée à la mise à jour d'un composant | exécutée seulement si le composant est remplacé : sinon l'Installer l'exécute quand même (note 11), d'où la règle de profil 3 | même règle : le paquet n'est proposé que si le composant est périmé |
 
 Absence de `vers` et erreur de lecture sont deux cas distincts. Le guide demande à un `invc` de renvoyer 0 en cas d'erreur (Technical Guide 4.0.3, ligne 1604), ce qui ferait juger la cible ancienne et la remplacerait. Nos `invc` renvoient `$FFFFFFFF` en cas d'erreur, et une fonction de règle (`checkRuleFunction`) détecte le même cas pour retirer le paquet et le signaler. Vérifié en A2 (note 11) : l'Installer 4.0.3 compare les versions sans signe et conserve alors la cible, sur Plus en System 6.0.8 et sur SE/30 en System 7.0.1 ; la fonction de règle protège même quand l'atome aurait remplacé la cible.
+
+Pour une ressource du System (profil P2), le contrat a été tranché par l'utilisateur le 1er novembre 2026, sur le modèle des décisions A0, puis vérifié sous Snow sur des ressources de test, en System 6.0.8, cible inactive et disque de démarrage. La version est celle que lit l'`invc` de l'atome ; la fonction de règle `checkResource` la lit de même, et dit aussi si l'ID de la ressource est pris par une ressource d'un autre nom ([note 18](notes/18-ressources-du-system.md)).
+
+| Situation | Installation standard | Installation personnalisée |
+| --- | --- | --- |
+| Ressource absente | installée | proposée |
+| Ressource plus ancienne | remplacée | proposée |
+| Ressource de même version | non réinstallée, « à jour » | proposée pour réparation |
+| Ressource plus récente | conservée : l'atome la garde, sans dialogue ; un paquet entièrement à jour ou plus récent se dit « à jour », comme pour les fichiers ; remplacée par nom, son paquet n'est pas ajouté, la suppression par nom l'emporterait sinon | non proposée |
+| Ressource présente, version illisible | conservée, message à l'écran | non proposée |
+| ID pris par une ressource d'un autre nom | rien n'est installé, message à l'écran | non proposée |
 
 Masquer un paquet ne protège pas un composant atteint par un autre chemin. Constaté en A2 : un sous-paquet `showsOnCustom` apparaît sous son parent malgré la règle qui le juge à jour (Technical Guide, ligne 1671), et un atome partagé est atteint par l'autre paquet ; l'Installer exécute aussi les suppressions d'un paquet dont il conserve le composant. Règles du profil P1, que InstallerScript vérifie sur le graphe et dont il refuse toute violation :
 
@@ -180,10 +191,10 @@ Installer d'Apple, script, fichiers ──► MakeInstaller ──► volume, im
 
 | Composant | Rôle | Construit sur |
 | --- | --- | --- |
-| `InstallerScriptTypes.r` | définitions Rez de nos profils. Écrites : `infs`, `intf` 0/1, `infa` 0/1, `inpk`, `icmt`, `inrl` (les 27 clauses), `infr`, drapeaux en valeurs nommées. À venir avec A1 et P2 : `inra` 0/1, `indo`, `invs`, `invc`, `inrf` | rédigées d'après le codec et les guides, vérifiées sur les octets des scripts d'Apple ([note 15](notes/15-generation-du-script.md)) |
+| `InstallerScriptTypes.r` | définitions Rez de nos profils. Écrites : `infs`, `intf` 0/1, `infa` 0/1, `inra` 1, `inpk`, `icmt`, `inrl` (les 27 clauses), `infr`, `invc`, `inrf`, drapeaux en valeurs nommées. À venir avec A1 : `indo`, `invs` | rédigées d'après le codec et les guides, vérifiées sur les octets des scripts d'Apple ([note 15](notes/15-generation-du-script.md), [note 18](notes/18-ressources-du-system.md)) |
 | `InstallerScript` | lit le kit et ses fichiers sources ; écrit le `.r` du script (constantes des sources, ressources, règles du contrat, chaînes en MacRoman échappé) ; appelle Rez ; relit le script compilé et le contrôle avant de le publier | C++17 |
 | `MakeInstaller` | lit les fichiers d'entrée (MacBinary II validé), formate le volume, crée l'arborescence, copie les forks bruts et les métadonnées, place l'Installer et le script, relit le volume, enveloppe éventuellement en image partitionnée | libhfs |
-| Fonctions `infn` | fonctions de version (`invc`) et de règle (`inrf`) : lecteurs de version de ressources (par exemple les quatre octets qui suivent le nom d'un driver `.MPP`), détection d'une version illisible ; ressources de code `infn` du script, comme dans les exemples du SDK 4.0.3 | code 68000 lié par Retro68 en ressource plate (`--mac-flat`), inclus par Rez (`$$read`) ; prototype dans la [note 11](notes/11-paquets-dialogue-et-invc.md) |
+| Fonctions `infn` ([functions](functions/)) | deux fonctions de version (`invc`), qui lisent la version d'une ressource cible après le nom d'un driver ou à l'octet 8 d'un en-tête de code ; une fonction de règle (`inrf`), `checkResource`, qui lit la même version dans le System de la cible et dit si l'ID est pris, la version illisible, plus récente ou à jour ; `$FFFFFFFF` pour une version illisible ([note 18](notes/18-ressources-du-system.md)) | code 68000 compilé par Retro68 en ressource plate (`--mac-flat`, `-mpcrel`) à la construction du projet, intégré à InstallerScript ; une copie de `checkResource` par ressource, son bloc de paramètres rempli par InstallerScript |
 | `add_installer()` | fonction CMake : script, puis disques, reconstruits selon le fichier de dépendances qu'écrit InstallerScript ([note 17](notes/17-add-installer-et-exemple.md)) | `add_custom_command` avec `DEPFILE`, `add_custom_target` |
 | Exemple | une application Retro68 propre et son kit, sans composant d'Apple ([examples/hello](examples/hello/)) | `add_application()`, `add_installer()` |
 
@@ -205,7 +216,7 @@ retro68_makeinstaller/
 
 ### 7.1 Entrées
 
-- Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal, paquets, fichiers avec leur source MacBinary et leur dossier, suppressions. Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne.
+- Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal, paquets, fichiers avec leur source MacBinary et leur dossier, suppressions, ressources du System (type, ID, nom, source, place de la version, remplacement par nom). Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne.
 - Les fichiers MacBinary qu'il désigne, lus par la couche commune (note 13). Une source relative est cherchée dans les dossiers que donne `--sources`, dans l'ordre, ou à côté du kit sans cette option ([note 17](notes/17-add-installer-et-exemple.md)).
 - Le `.r` n'est plus écrit à la main : InstallerScript le produit, lisible, pour qu'on puisse le relire ; il inclut `InstallerScriptTypes.r` et commence par les constantes des sources. Le profil de compatibilité 3.4 n'est pas exposé par le kit pour l'instant.
 
@@ -222,6 +233,8 @@ Le `.r` commence par les constantes de chaque fichier source : taille du fork de
 
 Les tailles des atomes et des paquets s'écrivent à partir de ces constantes ; aucune valeur sentinelle n'est cherchée après compilation. Viennent ensuite, pour chaque paquet, ses `intf`, ses atomes et son `inpk`, puis les règles du contrat : faits sur chaque fichier copié (framework 765, avec la garde de la règle 5), installation standard (framework 1, un ensemble `pickFirst` par paquet), installation personnalisée (framework 766). Les fichiers sources sont à la racine du disque de distribution, qui porte le nom du kit, sous le nom du fichier qu'ils installent. La forme exacte et ses essais sont dans la [note 15](notes/15-generation-du-script.md).
 
+Pour une ressource du System (profil P2), le `.r` donne sa taille, celle des ressources qu'elle possède et sa version, lue dans la source où le kit la place. Le paquet porte un `inra` qui copie la ressource par ID et la compare par l'`invc` de sa place, précédé, pour un remplacement par nom, d'un `inra` qui supprime la ressource de ce nom ; il force le redémarrage. Le framework 765 pose quatre faits par ressource, par une copie de `checkResource` : ID pris, version illisible, plus récente, à jour. Les fichiers qui ne portent que des ressources gardent sur le disque de distribution le nom de leur en-tête MacBinary ([note 18](notes/18-ressources-du-system.md)).
+
 ### 7.3 Contrôles du script compilé
 
 InstallerScript relit le script compilé et ne le publie que s'il passe ces contrôles ; `--check` contrôle un script existant. Les contrôles lisent les octets, indépendamment du générateur ([note 15](notes/15-generation-du-script.md)) :
@@ -230,9 +243,10 @@ InstallerScript relit le script compilé et ne le publie que s'il passe ces cont
 - types, formats et clauses hors profil refusés ; ressource lue jusqu'à son dernier octet ;
 - références résolues (cibles et sources des atomes, parties et `icmt` des paquets, fichiers et paquets des règles, règles des frameworks) ; frameworks 1 et 766 présents ; pas de cycle de paquets ;
 - règles de profil 1, 2, 4 et 5 ([§ 3](#3-contrat-de-protection)). La règle 3 ne se lit pas dans les octets : le générateur place chaque suppression dans le paquet où le kit la déclare ;
+- profil P2 : un `inra` qui copie compare la version par `leaveAloneIfNewer` et un `invc` dont le code est l'une des fonctions de version de l'outil, octet pour octet ; chaque `inrf` appelle une copie de `checkResource`, identique hors de son bloc de paramètres, et pose une question connue ; règle 4 : le bloc lit la ressource, la place et la version qu'un `inra` copie et compare ;
 - avertissements : paquet qu'aucune règle n'ajoute, atome sans paquet, source inutilisée, règle hors de tout framework.
 
-Les chaînes sont vérifiées à la génération (MacRoman, longueur). La concordance des `infs` avec les fichiers du disque de distribution (date, type, creator) revient à MakeInstaller, qui place ces fichiers. Les `invc` et `inrf` viendront avec le profil P2.
+Les chaînes sont vérifiées à la génération (MacRoman, longueur). La concordance des `infs` avec les fichiers du disque de distribution (date, type, creator) revient à MakeInstaller, qui place ces fichiers.
 
 ### 7.4 Interface
 
@@ -336,7 +350,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 - [x] Paquet parent contenant un composant ancien et un composant récent ; atome partagé par deux paquets ; suppressions associées ; dialogue « Newer, Older or Cancel » déclenché et ses trois réponses ([note 11](notes/11-paquets-dialogue-et-invc.md))
 - [x] `invc` qui échoue : version maximale renvoyée, cible conservée, paquet retiré par la règle ; `invc` et fonction de règle liés par Retro68 ([note 11](notes/11-paquets-dialogue-et-invc.md))
 - [x] Réinstallation, cible sans System, `infs` en cible, System 6.0.7 et 6.0.8 sur Plus, 6.0.8 et 7.0.1 sur SE/30 ([note 11](notes/11-paquets-dialogue-et-invc.md))
-- [ ] Redémarrage (`forceRestart`, cible = System actif) avec A7 ; System 7.1 (image à fournir) ; reste d'« Installer Temp » sous 6.0.7 vérifié depuis le vrai Finder.
+- [ ] System 7.1 (image à fournir) ; reste d'« Installer Temp » sous 6.0.7 vérifié depuis le vrai Finder. Le redémarrage (`forceRestart`, cible = System actif) est fait en A7 ([note 18](notes/18-ressources-du-system.md)).
 - Sortie : résultats conformes au contrat A0, ou contrat révisé. Contrat révisé le 31 octobre 2026 ([§ 3](#3-contrat-de-protection)).
 
 ### A3 · Couche fichier
@@ -363,7 +377,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 ### A7 · Ressources du System et kit Mamba
 
-- [ ] P2 : `inra` format 1, `invc` 68000, suppression par nom, `forceRestart`, ressources possédées ; matrice cible inactive puis disque de démarrage, System absent, disque plein.
+- [x] P2 : `inra` format 1, `invc` 68000, suppression par nom, `forceRestart`, ressources possédées ; matrice cible inactive puis disque de démarrage, System absent, disque plein ([note 18](notes/18-ressources-du-system.md))
 - [ ] P3 : manifeste des composants (empreinte, type, creator, emplacement de la version, Systems admis, dépendances, redémarrage) ; noms localisés (le tableau de bord Network porte 22 noms dans NSI) ; procédure du `DRVR` 62 reprise de Dayna (suppression de `.ENET0` par nom, copie par ID).
 - [ ] Banc réseau de Mamba après installation ; Plus et SE/30 réels avec BlueSCSI.
 - Sortie : réseau fonctionnel après installation, aucun composant plus récent remplacé.
@@ -383,7 +397,8 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 | Différences entre moteurs (dates après remplacement, recherche des sources) | cible dans un état différent selon le moteur | un moteur de référence par profil ; essais comparés |
 | Installer 4.0.3 avec peu de mémoire | refus ou lenteur | 6.0.7 essayé sur un Plus de 4 Mo (note 11) ; mesures sur 1 et 2 Mo à faire |
 | `invc` en 68000 mal écrit | version fausse, ressource remplacée à tort | code minimal sans globale ni littéral, désassemblé, testé sous Snow sur 68000 et 68030 (note 11) |
-| Fichiers remplacés laissés dans « Installer Temp » si l'Installer ne quitte pas normalement | anciens fichiers et dossier « Dossier Système » sur la cible | à vérifier depuis le vrai Finder et sur matériel ; le signaler dans la documentation du kit |
+| Fichiers remplacés laissés dans « Installer Temp » si l'Installer ne quitte pas normalement, ou après une installation dans le System actif | anciens fichiers et dossier « Dossier Système » sur la cible ; sous System 6.0.8, l'ancien System reste dans « Installer Temp » après le redémarrage, avec « Installer Cleanup » (note 18) | à vérifier depuis le vrai Finder, sous System 7 et sur matériel ; le signaler dans la documentation du kit |
+| Place libre sur le disque de démarrage | une installation dans le System actif demande la place d'un System entier (599 Ko pour 575 Ko, note 18), et l'Installer refuse sans elle | le dire dans la documentation du kit ; installer sur une cible inactive quand c'est possible |
 | Destination par défaut : le disque de démarrage, sous System 7 et sous System 6.0.8 lancé depuis le Finder | installation sur le mauvais disque, ou refus si la source y est | contrôle de conflit de l'Installer (note 11) ; préférence `inpr` à étudier ; le dire dans la documentation du kit |
 | Noms localisés des fichiers installés | composant non reconnu, doublon | règles par nom localisé, comme NSI |
 | Droits sur l'Installer et les composants | distribution impossible | séparation outil/contenu, décision de l'utilisateur, revue A8 |
@@ -402,6 +417,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 7. Le dossier « Installer Temp » reste-t-il sous System 6.0.7 quand l'Installer est lancé depuis le vrai Finder ?
 8. Une préférence `inpr` peut-elle faire proposer la bonne destination quand l'Installer propose le disque de démarrage : sous System 7, et sous System 6.0.8 lancé depuis le Finder (note 16) ?
 9. Comment exiger `min-system` : `checkFileVersion` sur le System de la cible (`special-macs:System`), ou `checkGestalt` `'sysv'` du System actif ? Le kit le décrit déjà ; le script ne le vérifie pas encore.
+10. Que fait « Installer Cleanup » (type `INIT`, creator `kajr`) que l'Installer laisse avec « Installer Temp » dans le System actif, et à quelle condition fait-il le ménage ? Sous System 6.0.8, deux démarrages ne l'ont pas fait (note 18).
 
 ## 14. Sources
 
@@ -432,3 +448,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 31 octobre 2026 | A4 terminée : contrôles du script compilé et option `--check` (note 15) ; § 7.3 réécrit pour un `.r` généré, la concordance des sources passe à MakeInstaller. |
 | 31 octobre 2026 | A5 faite (note 16) : MakeInstaller écrit, relit et publie le disque de distribution, `.dsk` ou `.hda` ; installation depuis le vrai Finder sous Snow ; § 8 réécrit ; question 1 en partie close ; destination par défaut sous System 6.0.8. |
 | 1er novembre 2026 | A6 faite (note 17) : `add_installer()`, option `--sources` et fichier de dépendances des outils, exemple `examples/hello` installé et lancé sous Snow ; § 1.1 et § 9 réécrits ; installation dans la toolchain ajoutée à A8. |
+| 1er novembre 2026 | A7, première partie (note 18) : profil P2 écrit et essayé sous Snow ; contrat des ressources du System tranché par l'utilisateur, ressources possédées gardées ; § 3, § 6.2 et § 7 complétés ; deux risques et la question 10 ajoutés. |

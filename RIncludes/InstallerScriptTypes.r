@@ -82,6 +82,57 @@ type 'infa' {
     };
 };
 
+/* Resource atom, 4.x. */
+type 'inra' {
+    switch {
+    case format1:
+        key integer = 1;
+        unsigned hex integer OPCODE_FLAGS, leaveAloneIfNewer = 0x0080, tgtRequired = 0x0040,
+            keepExisting = 0x0020, copyIfUpdate = 0x0010, ignoreProtection = 0x0008,
+            srcNeedNotExist = 0x0004, byID = 0x0002, nameMustMatch = 0x0001;
+        unsigned longint;       /* size, with the resources it owns */
+        integer;                /* target file spec */
+        literal longint;        /* target resource type */
+        integer;                /* target resource ID */
+        unsigned hex integer;   /* target resource attributes */
+        EVEN_PSTRING;           /* target resource name, empty for the source's */
+        integer = $$countof(pieces);
+        array pieces {
+            integer;            /* source file spec */
+            literal longint;    /* source resource type */
+            integer;            /* source resource ID */
+            unsigned longint;   /* its size in the target */
+            EVEN_PSTRING;       /* source resource name */
+        };
+        unsigned hex longint;   /* version of the source, as in 'vers' */
+        integer;                /* 'invc', 0 to take the target's version as 0 */
+        integer;                /* 'inex' atom extender, 0 for none */
+        EVEN_PSTRING;           /* description */
+    };
+};
+
+/* Version function: the code resource that gives the version of a target
+   file or resource. */
+type 'invc' {
+    integer = 0;                /* format */
+    unsigned hex integer = 0;   /* flags, reserved */
+    literal longint;            /* code resource type */
+    integer;                    /* code resource ID */
+    longint;                    /* free memory it needs, 0 to share the Installer's */
+    EVEN_PSTRING;               /* summary, never shown */
+};
+
+/* Rule function, called by checkRuleFunction. */
+type 'inrf' {
+    integer = 0;                /* format */
+    unsigned hex integer = 0;   /* flags, reserved */
+    literal longint;            /* code resource type */
+    integer;                    /* code resource ID */
+    longint;                    /* refCon, passed to the function */
+    longint;                    /* free memory it needs */
+    EVEN_PSTRING;               /* summary, never shown */
+};
+
 /* Package. */
 type 'inpk' {
     integer = 0;                /* format */

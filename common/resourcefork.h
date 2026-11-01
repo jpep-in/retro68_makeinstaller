@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace makeinstaller {
@@ -12,6 +13,8 @@ struct Resource {
     std::uint32_t type = 0;
     std::int16_t id = 0;
     std::vector<std::uint8_t> data;
+    std::string name;            // MacRoman, empty without one
+    std::uint8_t attributes = 0; // resSysHeap, resProtected...
 };
 
 // Every resource of the fork, in the order of its map. An empty fork holds

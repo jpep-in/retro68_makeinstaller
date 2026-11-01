@@ -17,7 +17,7 @@ Ne jamais remplacer un composant plus récent ni perdre une donnée de l'utilisa
 
 - Lisible et maintenable par un humain. Commentaires utiles seulement : le pourquoi que le code ne montre pas, en une ligne ; une limite connue s'écrit `shortcut: <la limite>, <quand l'améliorer>`.
 - Suivre [Ponytail](https://github.com/DietrichGebert/ponytail) (`skills/ponytail/SKILL.md`, niveau « full ») : la plus petite modification complète, rien d'écrit « pour plus tard », pas de dépendance ajoutée pour quelques lignes ; une petite vérification pour toute logique non triviale. Ne jamais retirer une validation d'entrée ni une gestion d'erreur qui évite une perte de données.
-- Outils de l'hôte en C++17 avec CMake ; ils dépendent d'une toolchain Retro68 installée (`Rez`, `libhfs`) et de yaml-cpp et valijson pour les kits. Un kit est un YAML validé par [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : toute nouvelle clé passe d'abord par le schéma. Prototypes d'étude en Python dans [prototypes](prototypes/).
+- Outils de l'hôte en C++17 avec CMake ; ils dépendent d'une toolchain Retro68 installée (`Rez`, `libhfs`, et `m68k-apple-macos-gcc` pour le code 68000 de [functions](functions/), sans globale ni adresse absolue) et de yaml-cpp et valijson pour les kits. Un kit est un YAML validé par [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : toute nouvelle clé passe d'abord par le schéma. Prototypes d'étude en Python dans [prototypes](prototypes/).
 - Construire et tester :
 
   ```bash
@@ -46,4 +46,5 @@ Code, identifiants, commentaires, scripts et messages des programmes en anglais.
 - Couche commune des outils : [common](common/) ; tests et contre-épreuve hfsutils : [tests](tests/), [note 13](notes/13-couche-fichier-macbinary-hfs.md).
 - Script produit par InstallerScript et contrôle des types Rez : [note 15](notes/15-generation-du-script.md).
 - Disque de distribution : [note 16](notes/16-disque-de-distribution.md). Fonction `add_installer()` et exemple Retro68 : [cmake](cmake/add_installer.cmake), [examples/hello](examples/hello/), [note 17](notes/17-add-installer-et-exemple.md).
-- Banc d'installation sous Snow : [prototypes/install-test](prototypes/install-test/), méthode dans les notes 09 à 12.
+- Ressources du System (profil P2), fonctions 68000 et matrice sous Snow : [functions](functions/), [note 18](notes/18-ressources-du-system.md).
+- Banc d'installation sous Snow : [prototypes/install-test](prototypes/install-test/), méthode dans les notes 09 à 12 et 18.

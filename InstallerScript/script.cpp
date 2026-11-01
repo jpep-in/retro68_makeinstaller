@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For each file a package copies, the script holds a source spec, a target
-// spec and a file atom that compares versions; framework 765 gathers facts
-// about the target file, then the Easy Install framework (1) and the Custom
-// Install framework (766) decide on the package from those facts.
+// spec and a file atom that compares versions. For each resource it puts in
+// the System file, a resource atom that compares versions through an 'invc',
+// and a copy of the rule function checkResource that reads the installed
+// resource. Framework 765 gathers facts about the target files and
+// resources, then the Easy Install framework (1) and the Custom Install
+// framework (766) decide on the package from those facts.
 #include "script.h"
 
 #include "error.h"
+#include "functions.h"
 #include "macroman.h"
+#include "resource-version.h"
 #include "resourcefork.h"
 #include "sources.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <map>
@@ -21,7 +27,14 @@ namespace makeinstaller {
 
 namespace {
 
-constexpr std::uint32_t kVers = 0x76657273; // 'vers'
+constexpr std::uint32_t code(const char (&text)[5])
+{
+    return std::uint32_t(std::uint8_t(text[0])) << 24 | std::uint32_t(std::uint8_t(text[1])) << 16
+           | std::uint32_t(std::uint8_t(text[2])) << 8 | std::uint8_t(text[3]);
+}
+
+constexpr std::uint32_t kVers = code("vers");
+constexpr int kSystemSpec = 1; // the 'intf' of the System file
 
 std::string hex(std::uint32_t value)
 {
@@ -97,6 +110,19 @@ std::string targetPath(const KitFile& f)
     return path;
 }
 
+// The first ID of the resources that a resource owns, or -1 if it can own
+// none: types DRVR, WDEF, MDEF, CDEF, PDEF and PACK, IDs 0 to 63, own the 32
+// IDs from $C000 + type code * $800 + ID * $20 (Inside Macintosh I-109).
+int firstOwnedID(std::uint32_t type, int id)
+{
+    static const std::uint32_t owners[] = {code("DRVR"), code("WDEF"), code("MDEF"),
+                                           code("CDEF"), code("PDEF"), code("PACK")};
+    for (int k = 0; k < 6; ++k)
+        if (owners[k] == type && id >= 0 && id <= 63)
+            return static_cast<std::int16_t>(0xC000 | k << 11 | id << 5);
+    return -1;
+}
+
 struct Source : SourceFile {
     explicit Source(const SourceFile& f) : SourceFile(f) {}
     std::string prefix; // of its #define names
@@ -112,6 +138,21 @@ struct Target {
     std::string prefix;             // of its assertion names
 };
 
+// A resource put in the System file. Its atoms and its copy of
+// checkResource bear its ID; its 'inrf's, one per question, follow on.
+struct ResourceTarget {
+    const KitResource* kit = nullptr;
+    const Source* source = nullptr;
+    std::size_t package = 0;
+    std::uint8_t attributes = 0;
+    std::size_t size = 0, ownedSize = 0;
+    std::uint32_t version = 0;
+    VersionPlace place = VersionPlace::afterDriverName;
+    std::string prefix; // of its #define and assertion names
+    std::string label;  // in messages: its name, or its type and ID
+    int id = 0;
+};
+
 class Writer {
 public:
     Writer(const Kit& kit, const std::string& kitPath, const std::vector<std::string>& folders)
@@ -121,17 +162,24 @@ public:
 
     ScriptSource write()
     {
+        std::set<std::string> fileSources;
+        for (const KitPackage& p : kit.packages)
+            for (const KitFile& f : p.files)
+                fileSources.insert(sourcePath(f.source, f.place, folders));
         for (const SourceFile& f : readSources(kit, folders)) {
-            addSource(f);
+            addSource(f, fileSources.count(f.path) > 0);
             out.sourcePaths.push_back(f.path);
         }
-        for (const KitPackage& p : kit.packages) {
-            if (p.files.empty() && p.removals.empty())
-                throw Error(where(p.place) + "this package installs nothing");
-            for (const KitFile& f : p.files)
-                addTarget(f, sourceByPath.at(sourcePath(f, folders)));
-            for (const KitFile& f : p.removals)
+        for (std::size_t p = 0; p < kit.packages.size(); ++p) {
+            const KitPackage& package = kit.packages[p];
+            if (package.files.empty() && package.removals.empty() && package.resources.empty())
+                throw Error(where(package.place) + "this package installs nothing");
+            for (const KitFile& f : package.files)
+                addTarget(f, sourceByPath.at(sourcePath(f.source, f.place, folders)));
+            for (const KitFile& f : package.removals)
                 addTarget(f, nullptr);
+            for (const KitResource& k : package.resources)
+                addResource(k, p);
         }
         if (!kit.minSystem.empty())
             out.warnings.push_back(kitPath + ": min-system is not checked yet: the script installs on any System");
@@ -140,9 +188,12 @@ public:
           << "   " << kitPath << ". Edit the kit rather than this file. */\n"
           << "#include \"InstallerScriptTypes.r\"\n";
         writeSources();
+        if (!resources.empty())
+            resource("intf", kSystemSpec) << "{ format0 { 0, 'zsys', 'MACS', 0, \"special-macs:System\" } };\n";
         std::size_t next = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p)
             next = writePackage(static_cast<int>(p), next);
+        writeFunctions();
         writeRules();
         out.rez = r.str();
         return out;
@@ -155,18 +206,19 @@ private:
     std::vector<std::unique_ptr<Source>> sources;
     std::map<std::string, const Source*> sourceByPath;
     std::vector<Target> targets;
+    std::vector<ResourceTarget> resources;
     std::map<std::string, int> targetLines;
     std::set<std::string> sourceNames, targetNames;
     int nextRule = 1000, nextAssertion = 1000;
     std::ostringstream r;
     ScriptSource out;
 
-    void addSource(const SourceFile& f)
+    void addSource(const SourceFile& f, bool installed)
     {
         auto s = std::make_unique<Source>(f);
         if (auto vers = findResource(s->file.rsrc, kVers, 1); vers && vers->size() >= 4)
             s->version = std::uint32_t((*vers)[0]) << 24 | (*vers)[1] << 16 | (*vers)[2] << 8 | (*vers)[3];
-        else
+        else if (installed)
             out.warnings.push_back(where(f.place) + f.source + " has no 'vers' 1 resource: \""
                                    + macRomanToUtf8(f.diskName) + "\" is installed only where it is absent");
         if (s->version == 0xFFFFFFFF)
@@ -192,6 +244,47 @@ private:
         targets.push_back(t);
     }
 
+    void addResource(const KitResource& k, std::size_t package)
+    {
+        ResourceTarget t;
+        t.kit = &k;
+        t.source = sourceByPath.at(sourcePath(k.source, k.place, folders));
+        t.package = package;
+        t.label = k.name.empty() ? osType(k.type) + " " + std::to_string(k.id) : k.name;
+        t.place = k.version == "in-header" ? VersionPlace::inHeader : VersionPlace::afterDriverName;
+        for (const ResourceTarget& other : resources)
+            if (other.kit->type == k.type && other.kit->id == k.id)
+                throw Error(where(k.place) + osType(k.type) + " " + std::to_string(k.id)
+                            + " is already installed on line " + std::to_string(other.kit->place.line));
+        const std::vector<Resource> fork = readResources(t.source->file.rsrc);
+        const Resource* found = nullptr;
+        for (const Resource& candidate : fork)
+            if (candidate.type == k.type && candidate.id == k.id)
+                found = &candidate;
+        if (!found)
+            throw Error(where(k.place) + k.source + " holds no " + osType(k.type) + " " + std::to_string(k.id));
+        if (found->name != k.name)
+            throw Error(where(k.place) + k.source + ": " + osType(k.type) + " " + std::to_string(k.id) + " is named \""
+                        + macRomanToUtf8(found->name) + "\", not \"" + macRomanToUtf8(k.name) + "\"");
+        t.attributes = found->attributes;
+        t.size = found->data.size();
+        if (const int owned = firstOwnedID(k.type, k.id); owned != -1)
+            for (const Resource& candidate : fork)
+                if (candidate.id >= owned && candidate.id < owned + 32)
+                    t.ownedSize += candidate.data.size();
+        t.version = resourceVersion(found->data.data(), static_cast<long>(found->data.size()),
+                                    static_cast<short>(t.place));
+        if (t.version == kUnreadableVersion)
+            throw Error(where(k.place) + k.source + ": the version of " + osType(k.type) + " " + std::to_string(k.id)
+                        + " cannot be read " + (t.place == VersionPlace::inHeader ? "in its header" : "after its name"));
+        std::string typeText;
+        for (int shift = 24; shift >= 0; shift -= 8)
+            typeText += static_cast<char>(k.type >> shift);
+        t.prefix = identifier(typeText + std::to_string(k.id), targetNames);
+        t.id = 2000 + static_cast<int>(resources.size());
+        resources.push_back(t);
+    }
+
     void writeSources()
     {
         r << "\n/* Source files, at the root of the distribution disk \"" << macRomanToUtf8(kit.name)
@@ -201,6 +294,13 @@ private:
               << "#define " << s->prefix << "RsrcSize " << s->file.rsrc.size() << "\n"
               << "#define " << s->prefix << "Created " << hex(s->file.created) << "\n"
               << "#define " << s->prefix << "Version " << hex(s->version) << "\n";
+        if (!resources.empty())
+            r << "\n/* Resources for the System file: size, size of the resources it owns,\n"
+                 "   and version, read where the kit says. */\n";
+        for (const ResourceTarget& t : resources)
+            r << "#define " << t.prefix << "Size " << t.size << "\n"
+              << "#define " << t.prefix << "OwnedSize " << t.ownedSize << "\n"
+              << "#define " << t.prefix << "Version " << hex(t.version) << "\n";
         r << "\n";
         for (const auto& s : sources)
             resource("infs", s->id) << "{ " << osType(s->file.type) << ", " << osType(s->file.creator)
@@ -208,13 +308,17 @@ private:
     }
 
     // The package's targets are targets[first...]: its copies, then its
-    // removals. Returns the index of the next package's first target.
+    // removals; its resources follow them. Returns the index of the next
+    // package's first target.
     std::size_t writePackage(int index, std::size_t first)
     {
         const KitPackage& p = kit.packages[index];
         const std::size_t end = first + p.files.size() + p.removals.size();
         r << "\n/* Package \"" << macRomanToUtf8(p.name) << "\" */\n";
         std::string size, parts;
+        auto part = [&](const char* type, int id) {
+            parts += std::string(parts.empty() ? "" : "; ") + "'" + type + "', " + std::to_string(id);
+        };
         for (std::size_t k = first; k < end; ++k) {
             const Target& t = targets[k];
             const Source* s = t.source;
@@ -234,10 +338,39 @@ private:
                   << "    deleteWhenRemoving | deleteWhenInstalling | rsrcFork | dataFork, 0, 0, " << t.id << ", { },\n"
                   << "    0, 0, 0, " << quoted(t.file->name) << " } };\n";
             }
-            parts += std::string(parts.empty() ? "" : "; ") + "'infa', " + std::to_string(t.id);
+            part("infa", t.id);
         }
+        for (const ResourceTarget& t : resources) {
+            if (t.package != static_cast<std::size_t>(index))
+                continue;
+            const KitResource& k = *t.kit;
+            const std::string type = osType(k.type), sizes = t.prefix + "Size + " + t.prefix + "OwnedSize";
+            if (k.byName) {
+                // As Apple's scripts delete by name: one empty source piece.
+                resource("inra", t.id + 1000) << "{ format1 {\n"
+                  << "    deleteWhenInstalling | tgtRequired | ignoreProtection | nameMustMatch, 0, " << kSystemSpec
+                  << ", " << type << ", 0, 0, " << quoted(k.name) << ",\n"
+                  << "    { 0, '    ', 0, 0, \"\" }, 0, 0, 0, " << quoted(k.name) << " } };\n";
+                part("inra", t.id + 1000);
+            }
+            // The Installer 4.0.3 finds a script damaged when nameMustMatch asks for no name.
+            resource("inra", t.id) << "{ format1 {\n"
+              << "    copy | leaveAloneIfNewer | tgtRequired | byID" << (k.name.empty() ? "" : " | nameMustMatch")
+              << ",\n"
+              << "    " << sizes << ", " << kSystemSpec << ", " << type << ", " << k.id << ", 0x"
+              << hex(t.attributes).substr(8) << ", " << quoted(k.name) << ",\n"
+              << "    { " << t.source->id << ", " << type << ", " << k.id << ", " << t.prefix << "Size, " << quoted(k.name)
+              << " },\n"
+              << "    " << t.prefix << "Version, " << static_cast<int>(t.place) << ", 0, " << quoted(t.label) << " } };\n";
+            part("inra", t.id);
+            size += (size.empty() ? "" : " + ") + sizes;
+        }
+        // A package that changes the System asks for a restart when that System is the active one.
+        const bool restart = p.restart || std::any_of(resources.begin(), resources.end(), [&](const ResourceTarget& t) {
+                                 return t.package == static_cast<std::size_t>(index);
+                             });
         resource("inpk", 1000 + index) << "{\n"
-          << "    showsOnCustom" << (p.restart ? "" : " | dontForceRestart") << ", 0, " << (size.empty() ? "0" : size)
+          << "    showsOnCustom" << (restart ? "" : " | dontForceRestart") << ", 0, " << (size.empty() ? "0" : size)
           << ",\n    " << quoted(p.name) << ", { " << parts << " } };\n";
         return end;
     }
@@ -245,8 +378,68 @@ private:
     // Starts a resource, and keeps it for the check that Rez kept them all.
     std::ostream& resource(const char (&type)[5], int id)
     {
-        out.resources.push_back({std::uint32_t(type[0]) << 24 | type[1] << 16 | type[2] << 8 | type[3], id});
+        out.resources.push_back({code(type), id});
         return r << "resource '" << type << "' (" << id << ") ";
+    }
+
+    // A code resource, in hexadecimal; COMMENT is plain ASCII.
+    void codeResource(int id, const std::vector<std::uint8_t>& bytes, const std::string& comment)
+    {
+        out.resources.push_back({code("infn"), id});
+        r << "data 'infn' (" << id << ") { /* " << comment << " */\n";
+        char byte[3];
+        for (std::size_t line = 0; line < bytes.size(); line += 32) {
+            r << "    $\"";
+            for (std::size_t k = line; k < bytes.size() && k < line + 32; ++k) {
+                std::snprintf(byte, sizeof byte, "%02X", bytes[k]);
+                r << (k > line && k % 2 == 0 ? " " : "") << byte;
+            }
+            r << "\"\n";
+        }
+        r << "};\n";
+    }
+
+    // The 'invc' functions that the resource atoms name, and a copy of
+    // checkResource per resource with its 'inrf's, one per question.
+    void writeFunctions()
+    {
+        if (resources.empty())
+            return;
+        r << "\n/* Code resources, compiled by Retro68 from functions/ of retro68_makeinstaller.\n"
+             "   'invc' 1 reads the version after a driver's name, 'invc' 2 at offset 8\n"
+             "   of a code resource header; the 'inrf's ask checkResource about one\n"
+             "   resource of the System: 1 its ID holds another, 2 its version cannot be\n"
+             "   read, 3 it is newer, 4 it is up to date. */\n";
+        for (VersionPlace place : {VersionPlace::afterDriverName, VersionPlace::inHeader}) {
+            const int id = static_cast<int>(place);
+            if (std::none_of(resources.begin(), resources.end(),
+                             [&](const ResourceTarget& t) { return t.place == place; }))
+                continue;
+            const bool driver = place == VersionPlace::afterDriverName;
+            const Code& function = driver ? kDriverVersionCode : kHeaderVersionCode;
+            codeResource(id, std::vector<std::uint8_t>(function.bytes, function.bytes + function.size),
+                         driver ? "driverVersion" : "headerVersion");
+            resource("invc", id) << "{ 'infn', " << id << ", 0, "
+              << (driver ? "\"Version after a driver's name\"" : "\"Version in a code resource header\"") << " };\n";
+        }
+        for (const ResourceTarget& t : resources) {
+            ResourceCheck check;
+            check.type = t.kit->type;
+            check.id = t.kit->id;
+            check.place = t.place;
+            check.byName = t.kit->byName;
+            check.version = t.version;
+            check.name = t.kit->name;
+            codeResource(t.id, checkResourceCode(check), "checkResource, " + t.prefix.substr(1));
+            for (int question = 1; question <= 4; ++question)
+                resource("inrf", questionID(t, question)) << "{ 'infn', " << t.id << ", " << question << ", 0, "
+                  << quoted(t.label) << " };\n";
+        }
+    }
+
+    static int questionID(const ResourceTarget& t, int question)
+    {
+        return 2000 + 4 * (t.id - 2000) + question - 1;
     }
 
     // One rule; its clauses, one per line, end with commas but the last.
@@ -306,19 +499,32 @@ private:
             global.push_back(rule({"checkAnyAssertion { { " + t.prefix + "Present } }",
                                    "checkAnyNonAssertion { { " + t.prefix + "HasVers } }", assert("NoVers")}));
         }
+        if (!resources.empty())
+            r << "\n/* Facts about each resource in the System file of the target disk, from\n"
+                 "   checkResource, which reads that file without the Resource Manager. */\n";
+        for (const ResourceTarget& t : resources) {
+            static const char* const facts[] = {"Taken", "Unreadable", "Newer", "UpToDate"};
+            for (int question = 1; question <= 4; ++question) {
+                r << "#define " << t.prefix << facts[question - 1] << " " << nextAssertion++ << "\n";
+                global.push_back(rule({"checkRuleFunction { " + std::to_string(questionID(t, question)) + " }",
+                                       "addAssertion { { " + t.prefix + facts[question - 1] + " } }"}));
+            }
+        }
         if (!global.empty())
             framework(765, "pickAll", {global});
 
         r << "\n/* Easy Install (framework 1): a set per package, whose first rule that\n"
              "   holds decides. A package is left out if one of its files is there\n"
-             "   without a version, or if all are up to date. */\n";
+             "   without a version, if one of its resources is unreadable, if another\n"
+             "   resource holds its ID, if all are up to date, or if a resource\n"
+             "   replaced by name is newer. */\n";
         std::vector<std::vector<int>> easy;
         std::size_t first = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p) {
             const KitPackage& package = kit.packages[p];
             const std::size_t end = first + package.files.size();
             std::vector<int> set;
-            std::vector<std::string> upToDate;
+            std::vector<std::string> upToDate, newerByName;
             for (std::size_t k = first; k < end; ++k) {
                 const Target& t = targets[k];
                 set.push_back(rule({"checkAnyAssertion { { " + t.prefix + "NoVers } }",
@@ -327,10 +533,29 @@ private:
                                          package.place)}));
                 upToDate.push_back("checkAnyAssertion { { " + t.prefix + "UpToDate } }");
             }
+            for (const ResourceTarget& t : resources) {
+                if (t.package != p)
+                    continue;
+                set.push_back(rule({"checkAnyAssertion { { " + t.prefix + "Taken } }",
+                                    text("Another " + osType(t.kit->type) + " " + std::to_string(t.kit->id)
+                                             + " is in the System: " + package.name + " is left out.",
+                                         package.place)}));
+                set.push_back(rule({"checkAnyAssertion { { " + t.prefix + "Unreadable } }",
+                                    text(t.label + " is in the System without a readable version: " + package.name
+                                             + " is left as it is.",
+                                         package.place)}));
+                if (t.kit->byName)
+                    newerByName.push_back("checkAnyAssertion { { " + t.prefix + "Newer } }");
+                upToDate.push_back("checkAnyAssertion { { " + t.prefix + "UpToDate } }");
+            }
             if (!upToDate.empty()) {
                 upToDate.push_back(text(package.name + " is up to date.", package.place));
                 set.push_back(rule(upToDate));
             }
+            // The removal by name would take a newer resource away, while the
+            // atoms keep the other newer ones: the package is left out, silently.
+            for (const std::string& clause : newerByName)
+                set.push_back(rule({clause}));
             set.push_back(rule({text(package.description.empty() ? package.name : package.description, package.place),
                                 "addPackages { { " + std::to_string(1000 + p) + " } }"}));
             easy.push_back(set);
@@ -339,7 +564,8 @@ private:
         framework(1, "pickFirst", easy);
 
         r << "\n/* Custom Install (framework 766): a package is listed unless one of its\n"
-             "   files is newer on the target disk, or there without a version. */\n";
+             "   files is newer on the target disk, or there without a version, or one\n"
+             "   of its resources is newer, unreadable, or its ID holds another. */\n";
         std::vector<int> custom;
         first = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p) {
@@ -349,6 +575,10 @@ private:
                 clauses.push_back("checkAnyNonAssertion { { " + targets[k].prefix + "Newer } }");
                 clauses.push_back("checkAnyNonAssertion { { " + targets[k].prefix + "NoVers } }");
             }
+            for (const ResourceTarget& t : resources)
+                if (t.package == p)
+                    for (const char* fact : {"Newer", "Unreadable", "Taken"})
+                        clauses.push_back("checkAnyNonAssertion { { " + t.prefix + fact + " } }");
             clauses.push_back("addCustomItems { { " + std::to_string(1000 + p) + " } }");
             custom.push_back(rule(clauses));
             first += package.files.size() + package.removals.size();

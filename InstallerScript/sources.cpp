@@ -26,18 +26,18 @@ std::vector<std::string> sourceFolders(const std::string& kitPath, const std::ve
     return {folder.empty() ? "." : folder};
 }
 
-std::string sourcePath(const KitFile& f, const std::vector<std::string>& folders)
+std::string sourcePath(const std::string& source, const Place& place, const std::vector<std::string>& folders)
 {
-    if (std::filesystem::path(f.source).is_absolute())
-        return std::filesystem::path(f.source).lexically_normal().string();
+    if (std::filesystem::path(source).is_absolute())
+        return std::filesystem::path(source).lexically_normal().string();
     std::string searched;
     for (const std::string& folder : folders) {
-        const std::filesystem::path path = (std::filesystem::path(folder) / f.source).lexically_normal();
+        const std::filesystem::path path = (std::filesystem::path(folder) / source).lexically_normal();
         if (std::filesystem::exists(path))
             return path.string();
         searched += (searched.empty() ? "" : ", ") + folder;
     }
-    throw Error(where(f.place) + f.source + ": not found in " + searched);
+    throw Error(where(place) + source + ": not found in " + searched);
 }
 
 std::vector<SourceFile> readSources(const Kit& kit, const std::vector<std::string>& folders)
@@ -45,21 +45,29 @@ std::vector<SourceFile> readSources(const Kit& kit, const std::vector<std::strin
     std::vector<SourceFile> sources;
     std::set<std::string> paths;
     std::map<std::string, std::string> byDiskName; // folded name -> source, as the kit writes it
-    for (const KitPackage& p : kit.packages)
-        for (const KitFile& f : p.files) {
-            SourceFile s{f.source, sourcePath(f, folders), f.name, {}, f.place};
-            if (!paths.insert(s.path).second)
-                continue;
-            if (auto [other, added] = byDiskName.emplace(folded(f.name), f.source); !added)
-                throw Error(where(f.place) + f.source + " and " + other->second + " would both be \""
-                            + macRomanToUtf8(f.name) + "\" on the distribution disk");
-            try {
-                s.file = readMacBinary(readFileBytes(s.path));
-            } catch (const Error& e) {
-                throw Error(where(f.place) + f.source + ": " + e.what());
-            }
-            sources.push_back(std::move(s));
+    // DISK_NAME is empty for a file that only holds resources.
+    auto add = [&](const std::string& source, const std::string& diskName, const Place& place) {
+        SourceFile s{source, sourcePath(source, place, folders), diskName, {}, place};
+        if (!paths.insert(s.path).second)
+            return;
+        try {
+            s.file = readMacBinary(readFileBytes(s.path));
+        } catch (const Error& e) {
+            throw Error(where(place) + source + ": " + e.what());
         }
+        if (s.diskName.empty())
+            s.diskName = s.file.name;
+        if (auto [other, added] = byDiskName.emplace(folded(s.diskName), source); !added)
+            throw Error(where(place) + source + " and " + other->second + " would both be \""
+                        + macRomanToUtf8(s.diskName) + "\" on the distribution disk");
+        sources.push_back(std::move(s));
+    };
+    for (const KitPackage& p : kit.packages) {
+        for (const KitFile& f : p.files)
+            add(f.source, f.name, f.place);
+        for (const KitResource& r : p.resources)
+            add(r.source, "", r.place);
+    }
     return sources;
 }
 

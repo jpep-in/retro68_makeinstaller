@@ -18,7 +18,7 @@ spec = importlib.util.spec_from_file_location("codec", f"{ROOT}/prototypes/insta
 codec = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(codec)
 
-TYPES = ("infs", "intf", "infa", "inpk", "icmt", "inrl", "infr")
+TYPES = ("infs", "intf", "infa", "inra", "inpk", "icmt", "inrl", "infr", "invc", "inrf")
 
 
 def string(text):
@@ -57,6 +57,8 @@ def body(rtype, value):
         return fields(codec.PLAIN[rtype], value)
     if rtype in ("inpk", "infr"):
         return fields(codec.FORMATTED[rtype][0], value)
+    if rtype in ("invc", "inrf"):  # format and flags are fixed at 0
+        return fields(codec.FORMATTED[rtype][0][1:], value)
     if rtype == "inrl":
         keys = {name: key for key, (name, _) in codec.CLAUSES.items()}
         clauses = [f"{c['clause']} {{ {fields(codec.CLAUSES[keys[c['clause']]][1], c)} }}" for c in value["clauses"]]
@@ -100,6 +102,18 @@ def vectors():
         ("infa", 1002, {"format": 1, "flags": 0xC003, "size": 0, "finderFlags": 0, "target": 1002,
                         "sources": [], "sourceVersion": "00000000", "versionCompare": 0, "extender": 0,
                         "description": ""}),
+        ("inra", 2000, {"format": 1, "flags": 0x20C3, "size": 36, "target": 1, "type": "DRVR", "targetID": 62,
+                        "attributes": 0x50, "name": ".MItst",
+                        "parts": [{"source": 1000, "type": "DRVR", "id": 62, "size": 30, "name": ".MItst"},
+                                  {"source": -1, "type": "part", "id": -2, "size": 0xFFFFFFFF, "name": "Even"}],
+                        "sourceVersion": "02008000", "versionCompare": 1, "extender": 0, "description": "Odd"}),
+        ("inra", 3000, {"format": 1, "flags": 0x4049, "size": 0, "target": 1, "type": "DRVR", "targetID": 0,
+                        "attributes": 0, "name": "", "parts": [{"source": 0, "type": "    ", "id": 0, "size": 0,
+                                                                "name": ""}],
+                        "sourceVersion": "00000000", "versionCompare": 0, "extender": -3, "description": ""}),
+        ("invc", 1, {"format": 0, "flags": 0, "codeType": "infn", "codeID": 1, "memory": 0, "summary": "Version"}),
+        ("inrf", 2003, {"format": 0, "flags": 0, "codeType": "infn", "codeID": -2000, "refCon": -4,
+                        "memory": 0xFFFFFFFF, "summary": "Odd"}),
         ("inpk", 1000, {"format": 0, "flags": 0xA000, "comment": 0, "size": 12, "name": "Payload",
                         "parts": [{"type": "infa", "id": 1000}, {"type": "inpk", "id": -5}]}),
         ("inpk", 1001, {"format": 0, "flags": 0, "comment": 128, "size": 0, "name": "Pack", "parts": []}),
@@ -143,15 +157,23 @@ def main():
     os.makedirs(work, exist_ok=True)
     failed = check("vectors", vectors(), rez, work)
     for n, path in enumerate(sys.argv[3:]):
-        resources, compressed = [], 0
+        resources, compressed, other = [], 0, 0
         for t, i, _, _, data in codec.resources(path):
             if t not in TYPES:
                 continue
             try:
-                resources.append((t, i, codec.decode(t, data)))
+                value = codec.decode(t, data)
             except codec.Unexplained:  # compressed by Apple: no layout to compare
                 compressed += 1
-        print(os.path.basename(path) + (f" ({compressed} compressed resources left out)" if compressed else ""))
+                continue
+            if t == "inra" and value["format"] != 1:
+                other += 1  # format 0, of 3.x scripts, which profile P2 does not write
+            elif t in ("invc", "inrf") and value["flags"]:
+                other += 1  # flags reserved by Apple
+            else:
+                resources.append((t, i, value))
+        print(os.path.basename(path) + (f" ({compressed} compressed resources left out)" if compressed else "")
+              + (f" ({other} resources of other formats left out)" if other else ""))
         failed += check(f"script{n}", resources, rez, work)
     sys.exit(1 if failed else 0)
 

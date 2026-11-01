@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The script is parsed into what the checks need: the references of each
-// resource, the flags and versions of file atoms, the clauses of rules.
-// Only the resource types and clauses of profile P1 are known; anything
-// else is refused as outside the profile.
+// resource, the flags and versions of file and resource atoms, the clauses
+// of rules, the code of the functions. Only the resource types and clauses
+// of profiles P1 and P2 are known; anything else is refused as outside the
+// profile.
 #include "check.h"
 
 #include "error.h"
+#include "functions.h"
 
 #include <cstdio>
 #include <map>
@@ -23,12 +25,13 @@ constexpr std::uint32_t osType(const char (&text)[5])
 
 constexpr std::uint32_t kInfs = osType("infs"), kIntf = osType("intf"), kInfa = osType("infa"),
                         kInpk = osType("inpk"), kIcmt = osType("icmt"), kInrl = osType("inrl"),
-                        kInfr = osType("infr");
+                        kInfr = osType("infr"), kInra = osType("inra"), kInvc = osType("invc"),
+                        kInrf = osType("inrf"), kInfn = osType("infn");
 
 constexpr std::uint16_t kShowsOnCustom = 0x8000;
-constexpr std::uint16_t kCopy = 0x2000, kUseVersProcToCompare = 0x0080;
+constexpr std::uint16_t kCopy = 0x2000, kUseVersProcToCompare = 0x0080, kLeaveAloneIfNewer = 0x0080;
 
-// Clause keys of the Installer 4.0.3 Technical Guide that profile P1 uses.
+// Clause keys of the Installer 4.0.3 Technical Guide that profiles P1 and P2 use.
 enum Key : std::int16_t {
     kCheckFileDataForkExists = 3,
     kCheckFileRsrcForkExists = 4,
@@ -40,6 +43,7 @@ enum Key : std::int16_t {
     kAddAssertion = 16,
     kAddCustomItems = 22,
     kCheckAnyNonAssertion = 24,
+    kCheckRuleFunction = 26,
 };
 
 std::string name(std::uint32_t type, int id)
@@ -117,6 +121,14 @@ struct Atom {
     std::uint32_t version = 0;
 };
 
+// A resource atom: the resource it puts in or takes from its target file.
+struct ResourceAtom : Atom {
+    std::uint32_t type = 0;
+    std::int16_t id = 0;
+    std::string name;
+    std::int16_t versionCompare = 0;
+};
+
 struct Package {
     std::uint16_t flags = 0;
     std::int16_t comment = 0;
@@ -127,15 +139,25 @@ struct Clause {
     std::int16_t key = 0;
     std::int16_t file = 0; // target file spec, for the clauses that test a file
     std::uint32_t version = 0;
-    std::vector<std::int16_t> ids; // assertions or packages
+    std::vector<std::int16_t> ids; // assertions or packages, or the 'inrf'
+};
+
+// An 'invc' or an 'inrf': the code resource it calls.
+struct Function {
+    std::uint32_t codeType = 0;
+    std::int16_t codeID = 0;
+    std::int32_t refCon = 0;
 };
 
 struct Script {
     std::set<int> sources, targets, comments;
     std::map<int, Atom> atoms;
+    std::map<int, ResourceAtom> resourceAtoms;
     std::map<int, Package> packages;
     std::map<int, std::vector<Clause>> rules;
     std::map<int, std::vector<std::int16_t>> frameworks; // the rules of all their sets
+    std::map<int, Function> versionFunctions, ruleFunctions;
+    std::map<int, std::vector<std::uint8_t>> code;
 };
 
 Atom atom(Fields& f)
@@ -158,6 +180,50 @@ Atom atom(Fields& f)
     f.string();
     f.end();
     return a;
+}
+
+ResourceAtom resourceAtom(Fields& f)
+{
+    if (f.id() != 1)
+        f.fail("format other than 1, outside profile P2");
+    ResourceAtom a;
+    a.flags = static_cast<std::uint16_t>(f.get(2));
+    f.skip(4); // size
+    a.target = f.id();
+    a.type = f.get(4);
+    a.id = f.id();
+    f.skip(2); // attributes
+    a.name = f.string();
+    const int count = f.id();
+    for (int k = 0; k < count; ++k) {
+        if (const std::int16_t source = f.id())
+            a.sources.push_back(source); // 0 in the empty piece of a deletion
+        f.skip(10); // type, ID, size
+        f.string();
+    }
+    a.version = f.get(4);
+    a.versionCompare = f.id();
+    if (f.id())
+        f.fail("an 'inex', outside profile P2");
+    f.string();
+    f.end();
+    return a;
+}
+
+Function function(Fields& f, bool refCon)
+{
+    if (f.id() != 0)
+        f.fail("format other than 0");
+    f.skip(2); // flags
+    Function fn;
+    fn.codeType = f.get(4);
+    fn.codeID = f.id();
+    if (refCon)
+        fn.refCon = static_cast<std::int32_t>(f.get(4));
+    f.skip(4); // memory
+    f.string();
+    f.end();
+    return fn;
 }
 
 Package package(Fields& f)
@@ -208,8 +274,11 @@ std::vector<Clause> rule(Fields& f)
         case kAddUserDescription:
             f.string();
             break;
+        case kCheckRuleFunction:
+            c.ids = {f.id()};
+            break;
         default:
-            f.fail("clause key " + std::to_string(c.key) + ", outside profile P1");
+            f.fail("clause key " + std::to_string(c.key) + ", outside profiles P1 and P2");
         }
     }
     f.end();
@@ -244,32 +313,56 @@ Script parse(const std::vector<Resource>& resources)
             s.comments.insert(r.id);
         else if (r.type == kInfa)
             s.atoms[r.id] = atom(f);
+        else if (r.type == kInra)
+            s.resourceAtoms[r.id] = resourceAtom(f);
         else if (r.type == kInpk)
             s.packages[r.id] = package(f);
         else if (r.type == kInrl)
             s.rules[r.id] = rule(f);
         else if (r.type == kInfr)
             s.frameworks[r.id] = framework(f);
+        else if (r.type == kInvc)
+            s.versionFunctions[r.id] = function(f, false);
+        else if (r.type == kInrf)
+            s.ruleFunctions[r.id] = function(f, true);
+        else if (r.type == kInfn)
+            s.code[r.id] = r.data;
         else
-            f.fail("resource type outside profile P1");
+            f.fail("resource type outside profiles P1 and P2");
     }
     return s;
 }
 
-// Adds to ATOMS the atoms that package ID holds, through its sub-packages.
-// PATH holds the packages being visited; returns false on a cycle.
-bool collectAtoms(const Script& s, int id, std::set<int>& path, std::set<int>& atoms)
+// Adds to ATOMS the atoms that package ID holds, through its sub-packages,
+// as their type and ID. PATH holds the packages being visited; returns
+// false on a cycle.
+bool collectAtoms(const Script& s, int id, std::set<int>& path, std::set<std::pair<std::uint32_t, int>>& atoms)
 {
     if (!path.insert(id).second)
         return false;
     for (const auto& [type, part] : s.packages.at(id).parts) {
-        if (type == kInfa)
-            atoms.insert(part);
+        if (type == kInfa || type == kInra)
+            atoms.insert({type, part});
         else if (type == kInpk && s.packages.count(part) && !collectAtoms(s, part, path, atoms))
             return false;
     }
     path.erase(id);
     return true;
+}
+
+// The place where the code of 'invc' ID reads a version, or 0 when it is
+// not one of this tool's version functions.
+int versionPlace(const Script& s, int id)
+{
+    auto fn = s.versionFunctions.find(id);
+    if (fn == s.versionFunctions.end() || fn->second.codeType != kInfn || !s.code.count(fn->second.codeID))
+        return 0;
+    const std::vector<std::uint8_t>& bytes = s.code.at(fn->second.codeID);
+    for (const auto& [code, place] : {std::pair{&kDriverVersionCode, VersionPlace::afterDriverName},
+                                      std::pair{&kHeaderVersionCode, VersionPlace::inHeader}})
+        if (bytes == std::vector<std::uint8_t>(code->bytes, code->bytes + code->size))
+            return static_cast<int>(place);
+    return 0;
 }
 
 } // namespace
@@ -335,14 +428,48 @@ CheckResult checkScript(const std::vector<Resource>& resources,
             error(name(kInfa, id) + ": copies a file but has no source");
     }
 
+    // Profile P2: a resource is copied only over an older one, whose version
+    // one of this tool's 'invc' functions reads.
+    for (const auto& [id, a] : s.resourceAtoms) {
+        if (!s.targets.count(a.target))
+            error(name(kInra, id) + ": its target " + name(kIntf, a.target) + " is missing");
+        for (int source : a.sources)
+            if (!s.sources.count(source))
+                error(name(kInra, id) + ": its source " + name(kInfs, source) + " is missing");
+        if (!(a.flags & kCopy))
+            continue;
+        if (a.sources.empty())
+            error(name(kInra, id) + ": copies a resource but has no source");
+        if (!(a.flags & kLeaveAloneIfNewer) || !versionPlace(s, a.versionCompare))
+            error(name(kInra, id) + ": copies a resource without comparing its version through this tool's "
+                  "'invc' functions, outside profile P2");
+    }
+    for (const auto& [id, fn] : s.versionFunctions)
+        if (!versionPlace(s, id))
+            error(name(kInvc, id) + ": its code is not one of this tool's version functions");
+    std::map<int, ResourceCheck> checks; // 'inrf' -> what its copy of checkResource tests
+    for (const auto& [id, fn] : s.ruleFunctions) {
+        auto bytes = s.code.find(fn.codeID);
+        std::optional<ResourceCheck> check;
+        if (fn.codeType == kInfn && bytes != s.code.end())
+            check = readResourceCheck(bytes->second);
+        if (!check)
+            error(name(kInrf, id) + ": its code is not a copy of this tool's checkResource");
+        else if (fn.refCon < 1 || fn.refCon > 4)
+            error(name(kInrf, id) + ": question " + std::to_string(fn.refCon) + " is unknown to checkResource");
+        else
+            checks[id] = *check;
+    }
+
     std::set<int> subPackages;
     for (const auto& [id, p] : s.packages) {
         if (p.comment && !s.comments.count(p.comment))
             error(name(kInpk, id) + ": its comment " + name(kIcmt, p.comment) + " is missing");
         for (const auto& [type, part] : p.parts) {
-            if ((type == kInfa && s.atoms.count(part)) || (type == kInpk && s.packages.count(part)))
+            if ((type == kInfa && s.atoms.count(part)) || (type == kInra && s.resourceAtoms.count(part))
+                || (type == kInpk && s.packages.count(part)))
                 continue;
-            error(name(kInpk, id) + ": its part " + name(type, part) + " is missing or outside profile P1");
+            error(name(kInpk, id) + ": its part " + name(type, part) + " is missing or outside profiles P1 and P2");
         }
         for (const auto& [type, part] : p.parts)
             if (type == kInpk)
@@ -363,6 +490,11 @@ CheckResult checkScript(const std::vector<Resource>& resources,
                         error(name(kInrl, id) + ": adds " + name(kInpk, p) + ", which is missing");
                     added.insert(p);
                 }
+            }
+            if (c.key == kCheckRuleFunction) {
+                if (!s.ruleFunctions.count(c.ids[0]))
+                    error(name(kInrl, id) + ": calls " + name(kInrf, c.ids[0]) + ", which is missing");
+                continue;
             }
             if (c.key > kCheckFileVersion)
                 continue; // the other clauses do not test a file
@@ -385,6 +517,20 @@ CheckResult checkScript(const std::vector<Resource>& resources,
         }
     }
 
+    // Profile rule 4 for resources: checkResource reads the resource that a
+    // copy atom puts in, where its 'invc' reads, and against the same version.
+    for (const auto& [id, check] : checks) {
+        bool matched = false;
+        for (const auto& [atomID, a] : s.resourceAtoms)
+            matched = matched
+                      || ((a.flags & kCopy) && a.type == check.type && a.id == check.id && a.name == check.name
+                          && a.version == check.version
+                          && versionPlace(s, a.versionCompare) == static_cast<int>(check.place));
+        if (!matched)
+            error(name(kInrf, id) + ": checks " + name(check.type, check.id) + " version " + version(check.version)
+                  + ", which no resource atom copies and compares so (profile rule 4)");
+    }
+
     std::set<int> framed;
     for (const auto& [id, rules] : s.frameworks)
         for (int r : rules) {
@@ -402,34 +548,43 @@ CheckResult checkScript(const std::vector<Resource>& resources,
     }
 
     // Profile rule 2: an atom that compares versions belongs to one visible
-    // package, so that hiding that package keeps the file out of reach.
-    std::map<int, int> visiblePackages; // atom -> visible packages that reach it
-    std::set<int> packaged;
+    // package, so that hiding that package keeps it out of reach.
+    std::map<std::pair<std::uint32_t, int>, int> visiblePackages; // atom -> visible packages that reach it
+    std::set<std::pair<std::uint32_t, int>> packaged;
     for (const auto& [id, p] : s.packages) {
-        std::set<int> path, atoms;
+        std::set<int> path;
+        std::set<std::pair<std::uint32_t, int>> atoms;
         if (!collectAtoms(s, id, path, atoms)) {
             error(name(kInpk, id) + ": its sub-packages form a cycle");
             continue;
         }
         packaged.insert(atoms.begin(), atoms.end());
         if (p.flags & kShowsOnCustom)
-            for (int a : atoms)
-                if (s.atoms.count(a) && (s.atoms.at(a).flags & kUseVersProcToCompare))
+            for (const auto& a : atoms)
+                if ((a.first == kInfa && s.atoms.count(a.second)
+                     && (s.atoms.at(a.second).flags & kUseVersProcToCompare))
+                    || (a.first == kInra && s.resourceAtoms.count(a.second)
+                        && (s.resourceAtoms.at(a.second).flags & kLeaveAloneIfNewer)))
                     ++visiblePackages[a];
     }
     for (const auto& [a, count] : visiblePackages)
         if (count > 1)
-            error(name(kInfa, a) + ": compares versions but belongs to " + std::to_string(count)
+            error(name(a.first, a.second) + ": compares versions but belongs to " + std::to_string(count)
                   + " visible packages (profile rule 2)");
 
     for (const auto& [id, p] : s.packages)
         if (!added.count(id) && !subPackages.count(id))
             warn(name(kInpk, id) + ": no rule adds it");
     for (const auto& [id, a] : s.atoms)
-        if (!packaged.count(id))
+        if (!packaged.count({kInfa, id}))
             warn(name(kInfa, id) + ": in no package");
+    for (const auto& [id, a] : s.resourceAtoms)
+        if (!packaged.count({kInra, id}))
+            warn(name(kInra, id) + ": in no package");
     std::set<int> used;
     for (const auto& [id, a] : s.atoms)
+        used.insert(a.sources.begin(), a.sources.end());
+    for (const auto& [id, a] : s.resourceAtoms)
         used.insert(a.sources.begin(), a.sources.end());
     for (int id : s.sources)
         if (!used.count(id))

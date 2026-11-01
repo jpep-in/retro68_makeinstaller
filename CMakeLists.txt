@@ -12,8 +12,10 @@ set(RETRO68_TOOLCHAIN "" CACHE PATH "Installed Retro68 toolchain (the folder hol
 find_path(HFS_INCLUDE_DIR hfs.h HINTS "${RETRO68_TOOLCHAIN}/include" NO_DEFAULT_PATH)
 find_library(HFS_LIBRARY hfs HINTS "${RETRO68_TOOLCHAIN}/lib" NO_DEFAULT_PATH)
 find_program(REZ Rez HINTS "${RETRO68_TOOLCHAIN}/bin" NO_DEFAULT_PATH)
-if(NOT HFS_INCLUDE_DIR OR NOT HFS_LIBRARY OR NOT REZ)
-    message(FATAL_ERROR "libhfs or Rez not found: set RETRO68_TOOLCHAIN to an installed Retro68 toolchain")
+find_program(M68K_GCC m68k-apple-macos-gcc HINTS "${RETRO68_TOOLCHAIN}/bin" NO_DEFAULT_PATH)
+if(NOT HFS_INCLUDE_DIR OR NOT HFS_LIBRARY OR NOT REZ OR NOT M68K_GCC)
+    message(FATAL_ERROR "libhfs, Rez or m68k-apple-macos-gcc not found: "
+                        "set RETRO68_TOOLCHAIN to an installed Retro68 toolchain")
 endif()
 add_library(libhfs STATIC IMPORTED)
 set_target_properties(libhfs PROPERTIES IMPORTED_LOCATION "${HFS_LIBRARY}")
@@ -42,13 +44,42 @@ find_package(valijson REQUIRED)
 file(READ schema/macinstaller.schema.json KIT_SCHEMA)
 configure_file(InstallerScript/kit-schema.cpp.in kit-schema.cpp @ONLY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS schema/macinstaller.schema.json)
+
+# The code resources of profile P2 run on the Macintosh: Retro68 compiles
+# each entry point of functions/ into flat code, built into InstallerScript.
+set(function_sources)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/functions")
+foreach(entry driverVersion headerVersion checkResource)
+    set(flat "${CMAKE_CURRENT_BINARY_DIR}/functions/${entry}.flt")
+    string(SUBSTRING "${entry}" 0 1 first)
+    string(TOUPPER "${first}" first)
+    string(SUBSTRING "${entry}" 1 -1 rest)
+    add_custom_command(
+        OUTPUT "${flat}"
+        COMMAND "${M68K_GCC}" -m68000 -Os -mpcrel -ffixed-d2 -ffunction-sections -fdata-sections -Wall -Wextra
+                -o "${flat}" "${CMAKE_CURRENT_SOURCE_DIR}/functions/resource-functions.c"
+                -Wl,--mac-flat -Wl,--gc-sections "-Wl,-e${entry}"
+        DEPENDS functions/resource-functions.c functions/resource-version.h
+        COMMENT "Compiling ${entry} for the 68000"
+        VERBATIM)
+    add_custom_command(
+        OUTPUT "${flat}.cpp"
+        COMMAND "${CMAKE_COMMAND}" "-DINPUT=${flat}" "-DNAME=k${first}${rest}Code" "-DOUTPUT=${flat}.cpp"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/InstallerScript/embed-code.cmake"
+        DEPENDS "${flat}" InstallerScript/embed-code.cmake
+        VERBATIM)
+    list(APPEND function_sources "${flat}.cpp")
+endforeach()
+
 add_library(installer_kit STATIC
     InstallerScript/kit.cpp
     InstallerScript/sources.cpp
     InstallerScript/script.cpp
     InstallerScript/check.cpp
+    InstallerScript/functions.cpp
+    ${function_sources}
     "${CMAKE_CURRENT_BINARY_DIR}/kit-schema.cpp")
-target_include_directories(installer_kit PUBLIC InstallerScript)
+target_include_directories(installer_kit PUBLIC InstallerScript PRIVATE functions)
 target_link_libraries(installer_kit PUBLIC installer_common PRIVATE yaml-cpp::yaml-cpp valijson)
 
 # The script is compiled by Rez with the types of RIncludes/.
@@ -63,6 +94,7 @@ target_link_libraries(MakeInstaller PRIVATE installer_kit)
 enable_testing()
 add_executable(unit-tests tests/unit-tests.cpp)
 target_link_libraries(unit-tests PRIVATE installer_kit)
+target_include_directories(unit-tests PRIVATE functions)
 add_test(NAME unit-tests COMMAND unit-tests "${CMAKE_CURRENT_BINARY_DIR}/test-work")
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Checks the script that InstallerScript writes for a small kit: decodes
-it with the codec of prototypes/installer-script.py and compares it with the
+"""Checks the script that InstallerScript writes for a small kit of files
+(profile P1) and for one of System resources (profile P2): decodes them with
+the codec of prototypes/installer-script.py and compares them with the
 protection contract of PLAN.md, section 3. Also checks that kits outside
-profile P1 are refused.
+the profiles are refused, and that the checks of a compiled script catch
+faulty scripts.
 
 Usage: python3 -I tests/check-script.py INSTALLERSCRIPT REZ WORK_FOLDER
 """
@@ -155,6 +157,108 @@ for what, text, message in [
     ("missing target", GOOD.replace("0, 1000,\n", "0, 2000,\n"), "its target 'intf' 2000 is missing"),
     ("missing framework", GOOD.replace("resource 'infr' (766)", "resource 'infr' (767)"), "'infr' 766: missing"),
     ("package cycle", GOOD.replace("{ 'infa', 1000 }", "{ 'infa', 1000; 'inpk', 1000 }"), "form a cycle"),
+]:
+    with open(f"{work}/hand.r", "w") as f:
+        f.write(text)
+    subprocess.run([rez, f"{work}/hand.r", "-I", f"{ROOT}/RIncludes", "-o", f"{work}/hand.bin"], check=True)
+    result = subprocess.run([tool, "--check", f"{work}/hand.bin"], capture_output=True, text=True)
+    if message is None:
+        check(result.returncode == 0 and not result.stderr, f"{what} passes: {result.stderr.strip()}")
+    else:
+        check(result.returncode == 2 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
+
+# Profile P2: a driver with a resource it owns, replaced by name, and a code
+# resource with a version in its header, both for the System file.
+with open(f"{work}/Test Resources.r", "w") as f:
+    f.write("""\
+data 'DRVR' (62, ".MItst", sysheap, locked) {
+    $"4C00 0000 0000 0000 0000 0000 0000 0000 0000 062E 4D49 7473 7400 0200 8000"
+};
+data 'STR ' (-14400, "owned") { $"05" "owned" };
+data 'MIhd' (128) { $"6006 0000 0000 0008 0150 8000 4E75" };
+data 'DRVR' (63, ".Short") { $"4C00 0000 0000 0000 0000 0000 0000 0000 0000 062E 5368 6F72 7400" };
+""")
+subprocess.run([rez, f"{work}/Test Resources.r", "-o", f"{work}/Test Resources.bin", "-t", "rsrc", "-c", "RSED"],
+               check=True)
+P2 = """\
+name: Test Kit
+packages:
+  - name: Test Driver
+    resources:
+      - { type: DRVR, id: 62, name: .MItst, source: Test Resources.bin, version: after-driver-name, by-name: true }
+  - name: Test Header
+    resources:
+      - { type: MIhd, id: 128, source: Test Resources.bin, version: in-header }
+"""
+result = installer_script(P2)
+check(result.returncode == 0 and "2 resources" in result.stdout, f"P2 kit accepted: {result.stderr}")
+res = {(t, i): codec.decode(t, d) for t, i, _, _, d in codec.resources(script)}
+check(res[("intf", 1)]["path"] == "special-macs:System" and res[("intf", 1)]["flags"] == 0,
+      "the System file, whatever its type and creator")
+drvr = res[("inra", 2000)]
+check(drvr["flags"] == 0x20C3 and drvr["size"] == 30 + 6 and drvr["target"] == 1 and drvr["type"] == "DRVR"
+      and drvr["targetID"] == 62 and drvr["attributes"] == 0x50 and drvr["name"] == ".MItst"
+      and drvr["parts"] == [{"source": 1000, "type": "DRVR", "id": 62, "size": 30, "name": ".MItst"}]
+      and drvr["sourceVersion"] == "02008000" and drvr["versionCompare"] == 1,
+      "resource atom of the driver: by ID, with the resource it owns, version after its name")
+check(res[("inra", 3000)]["flags"] == 0x4049 and res[("inra", 3000)]["name"] == ".MItst"
+      and res[("inra", 3000)]["targetID"] == 0, "the driver of that name removed first, whatever its ID")
+check(res[("inra", 2001)]["sourceVersion"] == "01508000" and res[("inra", 2001)]["versionCompare"] == 2
+      and res[("inra", 2001)]["flags"] == 0x20C2,
+      "resource atom of the header resource: version at offset 8, no name to match")
+check(res[("inpk", 1000)]["flags"] == 0x8000 and res[("inpk", 1000)]["parts"]
+      == [{"type": "inra", "id": 3000}, {"type": "inra", "id": 2000}], "a package of resources forces a restart")
+check([(res[("invc", i)]["codeType"], res[("invc", i)]["codeID"]) for i in (1, 2)] == [("infn", 1), ("infn", 2)],
+      "the two version functions")
+check([(res[("inrf", i)]["codeID"], res[("inrf", i)]["refCon"]) for i in range(2000, 2008)]
+      == [(2000, 1), (2000, 2), (2000, 3), (2000, 4), (2001, 1), (2001, 2), (2001, 3), (2001, 4)],
+      "four questions to each copy of checkResource")
+check([len(s["rules"]) for s in res[("infr", 765)]["sets"]] == [8], "framework 765: four facts per resource")
+check([len(s["rules"]) for s in res[("infr", 1)]["sets"]] == [5, 4],
+      "Easy Install: taken, unreadable, up to date, newer for a resource replaced by name, add")
+rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
+custom = rules[res[("infr", 766)]["sets"][0]["rules"][0]["id"]]
+check([c["clause"] for c in custom] == ["checkAnyNonAssertion"] * 3 + ["addCustomItems"],
+      "Custom Install lists the driver unless newer, unreadable or its ID taken")
+result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
+check(result.returncode == 0 and not result.stderr, f"the P2 script passes --check: {result.stderr}")
+
+for what, kit, message in [
+    ("resource absent from its source", "{ type: DRVR, id: 61, source: Test Resources.bin, version: in-header }",
+     "holds no 'DRVR' 61"),
+    ("resource of another name", "{ type: DRVR, id: 62, name: .Other, source: Test Resources.bin,"
+                                 " version: after-driver-name }", "is named \".MItst\", not \".Other\""),
+    ("version that cannot be read", "{ type: DRVR, id: 63, name: .Short, source: Test Resources.bin,"
+                                    " version: after-driver-name }", "cannot be read after its name"),
+    ("by name without a name", "{ type: MIhd, id: 128, source: Test Resources.bin, version: in-header,"
+                               " by-name: true }", "by-name needs the resource's name"),
+    ("type of three characters", "{ type: DRV, id: 62, source: Test Resources.bin, version: in-header }",
+     "type: Failed to match regex"),
+    ("same resource twice", "{ type: MIhd, id: 128, source: Test Resources.bin, version: in-header },"
+                            " { type: MIhd, id: 128, source: Test Resources.bin, version: in-header }",
+     "'MIhd' 128 is already installed"),
+]:
+    result = installer_script(f"name: Test Kit\npackages:\n  - name: P\n    resources: [{kit}]\n")
+    check(result.returncode == 3 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
+
+# Faulty variants of the P2 script, from its Rez source.
+installer_script(P2)
+GOOD = open(f"{work}/Test Kit Script.r").read()
+for what, text, message in [
+    ("valid P2 script", GOOD, None),
+    ("atom that compares another version", GOOD.replace("kDRVR62Version, 1, 0,", "0x02008001, 1, 0,"),
+     "(profile rule 4)"),
+    ("atom that reads the version elsewhere", GOOD.replace("kDRVR62Version, 1, 0,", "kDRVR62Version, 2, 0,"),
+     "(profile rule 4)"),
+    ("copy without version protection", GOOD.replace("copy | leaveAloneIfNewer | tgtRequired | byID | nameMustMatch,\n"
+                                                     "    kDRVR62", "copy | tgtRequired | byID | nameMustMatch,\n"
+                                                                    "    kDRVR62"), "outside profile P2"),
+    ("version function of other code", GOOD.replace("resource 'invc' (1) { 'infn', 1,", "resource 'invc' (1) { 'infn', 2000,"),
+     "not one of this tool's version functions"),
+    ("unknown question", GOOD.replace("resource 'inrf' (2001) { 'infn', 2000, 2,", "resource 'inrf' (2001) { 'infn', 2000, 5,"),
+     "question 5 is unknown"),
+    ("rule function missing", GOOD.replace("checkRuleFunction { 2000 }", "checkRuleFunction { 1999 }"),
+     "calls 'inrf' 1999, which is missing"),
 ]:
     with open(f"{work}/hand.r", "w") as f:
         f.write(text)

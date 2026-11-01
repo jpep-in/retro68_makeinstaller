@@ -54,6 +54,49 @@
           "description": "Files deleted when this package is installed, such as an older version under another name. Deleted only if the package is installed.",
           "type": "array",
           "items": { "$ref": "#/definitions/removal" }
+        },
+        "resources": {
+          "description": "Resources installed in the System file of the target disk, which must already be there; the package then asks for a restart when that System is the active one. A resource already in the System is replaced only when its version is older: a newer one, one whose version cannot be read, or another resource with the same ID leaves the package out.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/resource" }
+        }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "required": ["type", "id", "source", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "Resource type, four characters: \"DRVR\".",
+          "type": "string",
+          "pattern": "^.{4}$"
+        },
+        "id": {
+          "description": "Resource ID, the same in the source file and in the System.",
+          "type": "integer",
+          "minimum": -32768,
+          "maximum": 32767
+        },
+        "name": {
+          "description": "Resource name, the same in the source file and in the System. Without it, the resource has no name.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "source": {
+          "description": "MacBinary II file that holds the resource, with the resources it owns, if any. Looked for as the source of a file is.",
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "description": "Where the resource holds its version, four bytes as in a 'vers' resource: after-driver-name, after the name of a 'DRVR', at the next even offset; in-header, at offset 8 of a code resource whose word at offset 6 is 8, as in AppleTalk.",
+          "enum": ["after-driver-name", "in-header"]
+        },
+        "by-name": {
+          "description": "The installed resource is the one of this name, whatever its ID: it is removed before the copy, as driver installers do. Needs a name.",
+          "type": "boolean",
+          "default": false
         }
       }
     },

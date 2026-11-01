@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Checks of the common layer and of kit loading. Usage: unit-tests WORK_FOLDER
 #include "error.h"
+#include "functions.h"
 #include "hfsvolume.h"
 #include "kit.h"
 #include "macbinary.h"
 #include "macroman.h"
+#include "resource-version.h"
 #include "resourcefork.h"
 
 #include <algorithm>
@@ -92,9 +94,9 @@ void testMacBinary()
     checkThrows([&] { readMacBinary(std::vector<std::uint8_t>(good.begin(), good.end() - 200)); }, "truncated file");
 }
 
-// A fork holding one resource: header, data, then the map with one type
-// and one reference.
-std::vector<std::uint8_t> oneResourceFork(std::uint32_t type, std::int16_t id, const std::vector<std::uint8_t>& data)
+// A fork holding RESOURCES: header, data, then the map, with the types in
+// the order they first appear, their references and the names.
+std::vector<std::uint8_t> forkOf(const std::vector<Resource>& resources)
 {
     std::vector<std::uint8_t> fork(16);
     auto put = [&](std::size_t at, std::uint32_t value, int size) {
@@ -103,21 +105,42 @@ std::vector<std::uint8_t> oneResourceFork(std::uint32_t type, std::int16_t id, c
         for (int k = 0; k < size; ++k)
             fork[at + k] = static_cast<std::uint8_t>(value >> (8 * (size - 1 - k)));
     };
-    const std::size_t map = 16 + 4 + data.size();
+    std::vector<std::uint32_t> types;
+    std::vector<std::size_t> dataAt; // from the start of the data
+    for (const Resource& r : resources) {
+        if (std::find(types.begin(), types.end(), r.type) == types.end())
+            types.push_back(r.type);
+        dataAt.push_back(fork.size() - 16);
+        put(fork.size(), r.data.size(), 4);
+        fork.insert(fork.end(), r.data.begin(), r.data.end());
+    }
+    const std::size_t map = fork.size(), typeList = map + 28;
+    std::size_t ref = typeList + 2 + 8 * types.size();
+    std::string names;
     put(0, 16, 4);
     put(4, map, 4);
-    put(16, data.size(), 4);
-    fork.insert(fork.end(), data.begin(), data.end());
-    put(map + 24, 28, 2);                 // type list, from the map
-    put(map + 26, 50, 2);                 // name list
-    put(map + 28, 0, 2);                  // one type
-    put(map + 30, type, 4);
-    put(map + 34, 0, 2);                  // one reference
-    put(map + 36, 10, 2);                 // reference list, from the type list
-    put(map + 38, static_cast<std::uint16_t>(id), 2);
-    put(map + 40, 0xFFFF, 2);             // no name
-    put(map + 42, 0, 4);                  // attributes, data at offset 0
-    put(map + 46, 0, 4);
+    put(map + 24, 28, 2);
+    put(typeList, static_cast<std::uint32_t>(types.size() - 1), 2); // count minus one: $FFFF for none
+    for (std::size_t t = 0; t < types.size(); ++t) {
+        const std::size_t first = ref;
+        for (std::size_t k = 0; k < resources.size(); ++k) {
+            const Resource& r = resources[k];
+            if (r.type != types[t])
+                continue;
+            put(ref, static_cast<std::uint16_t>(r.id), 2);
+            put(ref + 2, r.name.empty() ? 0xFFFF : names.size(), 2);
+            if (!r.name.empty())
+                names += static_cast<char>(r.name.size()) + r.name;
+            put(ref + 4, std::uint32_t(r.attributes) << 24 | dataAt[k], 4);
+            put(ref + 8, 0, 4);
+            ref += 12;
+        }
+        put(typeList + 2 + 8 * t, types[t], 4);
+        put(typeList + 6 + 8 * t, (ref - first) / 12 - 1, 2);
+        put(typeList + 8 + 8 * t, first - typeList, 2);
+    }
+    put(map + 26, ref - map, 2);
+    fork.insert(fork.end(), names.begin(), names.end());
     return fork;
 }
 
@@ -125,14 +148,100 @@ void testResourceFork()
 {
     const std::uint32_t vers = 0x76657273;
     const std::vector<std::uint8_t> data = {0x02, 0x00, 0x80, 0x00, 0x00, 0x00};
-    std::vector<std::uint8_t> fork = oneResourceFork(vers, 1, data);
+    std::vector<std::uint8_t> fork = forkOf({{vers, 1, data, ""}});
     check(findResource(fork, vers, 1) == data, "resource found");
+    const std::vector<Resource> named = readResources(forkOf({{vers, 1, data, ""}, {vers, 2, {}, "Second", 0x50}}));
+    check(named.size() == 2 && named[0].name.empty() && named[1].name == "Second" && named[1].attributes == 0x50
+              && named[1].data.empty(),
+          "names and attributes read");
     check(!findResource(fork, vers, 2) && !findResource(fork, 0x54455854, 1), "other ID or type not found");
     check(!findResource({}, vers, 1), "empty fork holds nothing");
     checkThrows([&] { findResource(std::vector<std::uint8_t>(fork.begin(), fork.end() - 10), vers, 1); },
                 "truncated map");
     fork[19] = 0xFF; // data length past the end
     checkThrows([&] { findResource(fork, vers, 1); }, "data past the end");
+}
+
+// A fork, read through the callback of findForkResource.
+short readVector(void* context, long position, void* buffer, long count)
+{
+    const auto& fork = *static_cast<const std::vector<std::uint8_t>*>(context);
+    if (position < 0 || count < 0 || fork.size() < static_cast<std::size_t>(position + count))
+        return 1;
+    std::copy(fork.begin() + position, fork.begin() + position + count, static_cast<std::uint8_t*>(buffer));
+    return 0;
+}
+
+// The code that the version functions and checkResource run on the
+// Macintosh (functions/resource-version.h), here on the host.
+void testResourceVersion()
+{
+    auto version = [](const std::vector<std::uint8_t>& data, short where) {
+        return resourceVersion(data.data(), static_cast<long>(data.size()), where);
+    };
+    auto driver = [](const std::string& name, std::vector<std::uint8_t> after) {
+        std::vector<std::uint8_t> d(18);
+        d.push_back(static_cast<std::uint8_t>(name.size()));
+        d.insert(d.end(), name.begin(), name.end());
+        d.insert(d.end(), after.begin(), after.end());
+        return d;
+    };
+    check(version(driver(".MItst", {0, 2, 0, 0x80, 0}), kVersionAfterDriverName) == 0x02008000,
+          "version after an even-length driver name, past the pad byte");
+    check(version(driver(".MPP", {0x20, 0x3A, 0x14, 0x80, 0}), kVersionAfterDriverName) == 0x3A148000,
+          "version after a driver name of four characters");
+    check(version(driver(".ENET", {1, 0x22, 0x80, 0}), kVersionAfterDriverName) == 0x01228000,
+          "version right after an odd-length driver name");
+    check(version(driver(".ENET", {1, 0x22, 0x80}), kVersionAfterDriverName) == kUnreadableVersion,
+          "driver too short for its version");
+    check(version(std::vector<std::uint8_t>(18), kVersionAfterDriverName) == kUnreadableVersion,
+          "driver without a name");
+    const std::vector<std::uint8_t> header = {0x60, 0x06, 0, 0, 0, 0, 0, 8, 1, 0x50, 0x80, 0, 0x4E, 0x75};
+    check(version(header, kVersionInHeader) == 0x01508000, "version in a code resource header");
+    std::vector<std::uint8_t> other = header;
+    other[7] = 10;
+    check(version(other, kVersionInHeader) == kUnreadableVersion, "header whose word at offset 6 is not 8");
+    check(version({header.begin(), header.begin() + 11}, kVersionInHeader) == kUnreadableVersion,
+          "header too short for its version");
+    check(version(header, 0) == kUnreadableVersion, "unknown place");
+
+    const std::uint32_t drvr = 0x44525652, str = 0x53545220;
+    std::vector<std::uint8_t> fork = forkOf({{drvr, 62, driver(".MItst", {0, 2, 0, 0x80, 0}), ".MItst", 0x50},
+                                             {str, -14400, {5, 'o', 'w', 'n', 'e', 'd'}, "owned"},
+                                             {drvr, 63, {1, 2, 3}, ".Other"}});
+    const unsigned char other63[] = {6, '.', 'O', 't', 'h', 'e', 'r'}, absent[] = {4, '.', 'N', 'o', 'n'};
+    ForkResource found;
+    check(findForkResource(readVector, &fork, drvr, 62, nullptr, &found) == 1 && found.id == 62
+              && std::string(found.name + 1, found.name + 1 + found.name[0]) == ".MItst" && found.dataSize == 30
+              && fork[found.dataPosition + 26] == 2,
+          "resource of the fork found by ID");
+    check(findForkResource(readVector, &fork, drvr, 0, other63, &found) == 1 && found.id == 63 && found.dataSize == 3,
+          "resource of the fork found by name");
+    check(findForkResource(readVector, &fork, drvr, 64, nullptr, &found) == 0
+              && findForkResource(readVector, &fork, drvr, 0, absent, &found) == 0
+              && findForkResource(readVector, &fork, 0x494E4954, 62, nullptr, &found) == 0,
+          "other ID, name or type not found");
+    std::vector<std::uint8_t> empty = forkOf({});
+    check(findForkResource(readVector, &empty, drvr, 62, nullptr, &found) == 0, "empty fork holds nothing");
+    std::vector<std::uint8_t> truncated(fork.begin(), fork.end() - 20);
+    check(findForkResource(readVector, &truncated, drvr, 0, other63, &found) == -1, "truncated fork");
+
+    ResourceCheck c;
+    c.type = drvr;
+    c.id = 62;
+    c.place = VersionPlace::afterDriverName;
+    c.byName = true;
+    c.version = 0x02008000;
+    c.name = ".MItst";
+    std::vector<std::uint8_t> code = checkResourceCode(c);
+    std::optional<ResourceCheck> back = readResourceCheck(code);
+    check(back && back->type == c.type && back->id == 62 && back->place == c.place && back->byName
+              && back->version == c.version && back->name == c.name,
+          "parameter block of checkResource written and read back");
+    code[code.size() / 4] ^= 1;
+    check(!readResourceCheck(code), "changed code is not checkResource");
+    check(!readResourceCheck({kDriverVersionCode.bytes, kDriverVersionCode.bytes + kDriverVersionCode.size}),
+          "driverVersion is not checkResource");
 }
 
 void testHfsVolume(const std::string& work)
@@ -243,6 +352,7 @@ int main(int argc, char** argv)
         testMacRoman();
         testMacBinary();
         testResourceFork();
+        testResourceVersion();
         testHfsVolume(argv[1]);
         testKit(argv[1]);
     } catch (const std::exception& e) {

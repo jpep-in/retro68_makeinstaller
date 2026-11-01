@@ -70,6 +70,29 @@ std::vector<KitFile> kitFiles(const std::string& file, const YAML::Node& list)
     return files;
 }
 
+std::vector<KitResource> kitResources(const std::string& file, const YAML::Node& list)
+{
+    std::vector<KitResource> resources;
+    for (const YAML::Node& entry : list) {
+        KitResource r;
+        r.place = placeOf(file, entry);
+        const std::string type = macRoman(file, entry["type"]);
+        if (type.size() != 4)
+            throw Error(where(placeOf(file, entry["type"])) + "a resource type is four MacRoman characters");
+        for (unsigned char c : type)
+            r.type = r.type << 8 | c;
+        r.id = static_cast<std::int16_t>(entry["id"].as<int>());
+        r.name = optional(file, entry["name"]);
+        r.source = entry["source"].as<std::string>();
+        r.version = entry["version"].as<std::string>();
+        r.byName = entry["by-name"] && entry["by-name"].as<bool>();
+        if (r.byName && r.name.empty())
+            throw Error(where(r.place) + "by-name needs the resource's name");
+        resources.push_back(r);
+    }
+    return resources;
+}
+
 } // namespace
 
 Kit loadKit(const std::string& path)
@@ -115,6 +138,7 @@ Kit loadKit(const std::string& path)
         package.restart = p["restart"] && p["restart"].as<bool>();
         package.files = kitFiles(path, p["files"]);
         package.removals = kitFiles(path, p["remove"]);
+        package.resources = kitResources(path, p["resources"]);
         package.place = placeOf(path, p);
         kit.packages.push_back(package);
     }

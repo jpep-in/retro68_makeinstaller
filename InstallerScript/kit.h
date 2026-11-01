@@ -2,6 +2,7 @@
 // A kit: what an installer installs, as its YAML file describes it.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -26,12 +27,24 @@ struct KitFile {
     Place place;
 };
 
+// A resource installed in the System file of the target disk.
+struct KitResource {
+    std::uint32_t type = 0;
+    std::int16_t id = 0;
+    std::string name;    // empty without one
+    std::string source;  // MacBinary path, looked for as a file's
+    std::string version; // where it holds its version: "after-driver-name" or "in-header"
+    bool byName = false;
+    Place place;
+};
+
 struct KitPackage {
     std::string name;
     std::string description;
     bool restart = false;
     std::vector<KitFile> files;
     std::vector<KitFile> removals; // source is empty
+    std::vector<KitResource> resources;
     Place place;
 };
 
