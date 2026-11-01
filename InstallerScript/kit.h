@@ -68,7 +68,8 @@ struct KitPicture {
 
 struct Kit {
     std::string name;
-    std::string minSystem; // empty when absent
+    std::string minSystem;               // empty when absent
+    std::uint32_t minSystemVersion = 0; // as in 'vers', 0 when absent
     KitPicture splash;      // shown when the Installer opens
     KitPicture colorSplash; // shown instead on screens of 16 colors or more
     std::vector<KitPackage> packages;

@@ -201,14 +201,12 @@ public:
             for (const KitResource& k : package.resources)
                 addResource(k, p);
         }
-        if (!kit.minSystem.empty())
-            out.warnings.push_back(kitPath + ": min-system is not checked yet: the script installs on any System");
 
         r << "/* Installer script of the kit \"" << macRomanToUtf8(kit.name) << "\", written by InstallerScript from\n"
           << "   " << kitPath << ". Edit the kit rather than this file. */\n"
           << "#include \"InstallerScriptTypes.r\"\n";
         writeSources();
-        if (!resources.empty())
+        if (!resources.empty() || kit.minSystemVersion)
             resource("intf", kSystemSpec) << "{ format0 { 0, 'zsys', 'MACS', 0, \"special-macs:System\" } };\n";
         std::size_t next = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p)
@@ -541,6 +539,24 @@ private:
         return "addUserDescription { " + quoted(macRoman + "\r") + " }";
     }
 
+    // The two conditions under which the System of the target disk is too
+    // old for the kit: there is one, and it is not min-system or later.
+    static std::vector<std::string> systemTooOld()
+    {
+        return {"checkAnyAssertion { { kTargetSystem } }", "checkAnyNonAssertion { { kTargetSystemFits } }"};
+    }
+
+    // reportVolError shows its text in the Installer's message area and dims
+    // the Install button, in the Easy or Custom framework that runs it.
+    std::vector<std::string> systemError() const
+    {
+        std::vector<std::string> clauses = systemTooOld();
+        clauses.push_back("reportVolError { "
+                          + quoted(kit.name + " needs System " + kit.minSystem + " or later on the target disk.\r")
+                          + " }");
+        return clauses;
+    }
+
     static std::string list(const std::vector<int>& ids)
     {
         std::string text;
@@ -564,6 +580,15 @@ private:
              "   resource fork: without it, the Installer gives a file that has none an\n"
              "   empty one. Newer means strictly newer than the source. */\n";
         std::vector<int> global;
+        if (kit.minSystemVersion) {
+            // min-system: the System of the target disk, if there is one, and
+            // whether it is that version or later.
+            r << "#define kTargetSystem " << nextAssertion++ << "\n#define kTargetSystemFits " << nextAssertion++ << "\n";
+            const std::string system = std::to_string(kSystemSpec), guard = "checkFileRsrcForkExists { " + system + " }";
+            global.push_back(rule({guard, "addAssertion { { kTargetSystem } }"}));
+            global.push_back(rule({guard, "checkFileVersion { " + system + ", " + hex(kit.minSystemVersion) + " }",
+                                   "addAssertion { { kTargetSystemFits } }"}));
+        }
         for (const Target& t : targets) {
             if (!t.source)
                 continue;
@@ -600,11 +625,16 @@ private:
              "   resource holds its ID, if all are up to date, or if a resource\n"
              "   replaced by name is newer. */\n";
         std::vector<std::vector<int>> easy;
+        // A System too old for the kit: its message alone, and no package.
+        if (kit.minSystemVersion)
+            easy.push_back({rule(systemError())});
         std::size_t first = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p) {
             const KitPackage& package = kit.packages[p];
             const std::size_t end = first + package.files.size();
             std::vector<int> set;
+            if (kit.minSystemVersion)
+                set.push_back(rule(systemTooOld()));
             std::vector<std::string> upToDate, newerByName;
             for (std::size_t k = first; k < end; ++k) {
                 const Target& t = targets[k];
@@ -648,6 +678,8 @@ private:
              "   files is newer on the target disk, or there without a version, or one\n"
              "   of its resources is newer, unreadable, or its ID holds another. */\n";
         std::vector<int> custom;
+        if (kit.minSystemVersion)
+            custom.push_back(rule(systemError()));
         first = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p) {
             const KitPackage& package = kit.packages[p];

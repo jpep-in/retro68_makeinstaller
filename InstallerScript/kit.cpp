@@ -193,6 +193,8 @@ Kit loadKit(const std::string& path)
     Kit kit;
     kit.name = macRoman(path, doc["name"]);
     kit.minSystem = doc["min-system"] ? doc["min-system"].as<std::string>() : "";
+    if (!kit.minSystem.empty())
+        kit.minSystemVersion = versVersion(kit.minSystem);
     if (const YAML::Node splash = doc["splash"]) {
         const YAML::Node bw = splash["black-and-white"], color = splash["color"];
         kit.splash = {bw.as<std::string>(), placeOf(path, bw)};

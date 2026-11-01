@@ -46,6 +46,7 @@ enum Key : std::int16_t {
     kAddUserDescription = 14,
     kAddPackages = 15,
     kAddAssertion = 16,
+    kReportVolError = 17,
     kAddCustomItems = 22,
     kCheckAnyNonAssertion = 24,
     kCheckRuleFunction = 26,
@@ -161,7 +162,8 @@ struct PackageComment {
 };
 
 struct Script {
-    std::set<int> sources, targets, comments, texts, icons;
+    std::set<int> sources, comments, texts, icons;
+    std::map<int, std::string> targets; // 'intf': its path
     std::map<int, PackageComment> packageComments;
     std::map<int, Atom> atoms;
     std::map<int, ResourceAtom> resourceAtoms;
@@ -256,6 +258,21 @@ Package package(Fields& f)
     return p;
 }
 
+// The path of an 'intf', format 0 or 1.
+std::string targetPath(Fields& f)
+{
+    const int format = f.id();
+    if (format != 0 && format != 1)
+        f.fail("format other than 0 or 1");
+    f.skip(10); // flags, type, creator
+    if (format == 1)
+        f.skip(10); // Finder flags, creation and modification dates
+    f.skip(2); // search procedure
+    std::string path = f.string();
+    f.end();
+    return path;
+}
+
 PackageComment packageComment(Fields& f)
 {
     if (f.id() != 1)
@@ -296,6 +313,7 @@ std::vector<Clause> rule(Fields& f)
             c.ids = f.ids();
             break;
         case kAddUserDescription:
+        case kReportVolError:
             f.string();
             break;
         case kCheckRuleFunction:
@@ -332,7 +350,7 @@ Script parse(const std::vector<Resource>& resources)
         if (r.type == kInfs)
             s.sources.insert(r.id);
         else if (r.type == kIntf)
-            s.targets.insert(r.id);
+            s.targets[r.id] = targetPath(f);
         else if (r.type == kIcmt)
             s.comments.insert(r.id);
         else if (r.type == kInpc)
@@ -552,9 +570,13 @@ CheckResult checkScript(const std::vector<Resource>& resources,
             if (c.key != kCheckFileVersion)
                 continue;
             auto copied = copiedVersion.find(c.file);
-            if (copied == copiedVersion.end())
-                error(name(kInrl, id) + ": reads the version of " + name(kIntf, c.file)
-                      + ", which no atom compares (profile rule 4)");
+            if (copied == copiedVersion.end()) {
+                // The version of the target's System, against min-system, protects no file.
+                const auto target = s.targets.find(c.file);
+                if (target == s.targets.end() || target->second != "special-macs:System")
+                    error(name(kInrl, id) + ": reads the version of " + name(kIntf, c.file)
+                          + ", which no atom compares (profile rule 4)");
+            }
             else if (c.version != copied->second && c.version != copied->second + 1)
                 error(name(kInrl, id) + ": reads version " + version(c.version) + " of " + name(kIntf, c.file)
                       + ", its atom compares " + version(copied->second) + " (profile rule 4)");

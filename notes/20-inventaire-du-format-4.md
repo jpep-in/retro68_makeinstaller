@@ -21,7 +21,7 @@ Les rôles sont résumés d'après le guide. Ce qu'InstallerScript écrit a ét�
 | `files[].folder`, `files[].path` | chemin de l'`intf` : `:` pour la racine, `special-xxxx` pour un dossier du System Folder, puis `path` |
 | `packages[].remove[]` | un `infa` de suppression et son `intf` |
 | `packages[].resources[]` | un `inra` format 1, son `infs` ; un `invc` et une fonction de règle `inrf` pour `checkRuleFunction`, avec leur code `infn` ([note 18](18-ressources-du-system.md)) |
-| `min-system` | rien encore : InstallerScript prévient |
+| `min-system` | depuis la [note 23](23-version-minimale-du-system.md) : l'`intf` du System de la cible, deux faits du framework 765 (`checkFileVersion`) et `reportVolError` dans les installations standard et personnalisée |
 | aucune | `infr` 765, 1 et 766 et toutes les `inrl` : les règles du contrat, déduites du kit |
 
 ## Inventaire par catégorie
@@ -92,7 +92,7 @@ L'`inpr` 305 de l'Installer 4.0.3 français, relue dans le fichier : choix d'un 
 | Ressource | Rôle | InstallerScript |
 | --- | --- | --- |
 | `invs` | version de l'Installer exigée : sinon une alerte demande la bonne version ; l'Installer 4.0.3 ouvre un script de version inférieure, après un avertissement | non |
-| `insz` (ID 1) | taille du sous-tas où l'Installer charge le script ; recommandée au-delà de 10 Ko ; ScriptCheck la calcule | non |
+| `insz` (ID 1) | taille du sous-tas où l'Installer charge le script ; recommandée au-delà de 10 Ko ; ScriptCheck la calcule | non : formule de ScriptCheck non retrouvée ([note 23](23-version-minimale-du-system.md)) |
 | `incd` | date de création du script, pour retrouver les sources quand le disque a été copié sur un serveur AppleShare ; ScriptCheck l'ajoute | non |
 | `indo` | ordre dans lequel les disques sources sont demandés | non ; un kit tient sur un disque |
 
@@ -122,7 +122,7 @@ Une clause « condition » rend vrai ou faux ; une clause « action » rend touj
 | 14 | `addUserDescription` | ajoute un texte au cadre de l'installation standard | oui |
 | 15 | `addPackages` | ajoute des paquets à l'installation standard | oui |
 | 16 | `addAssertion` | pose des assertions | oui |
-| 17 | `reportVolError` | message d'erreur sur le volume cible (pas de System, disque trop petit…) : icône d'avertissement, bouton « Installer » grisé, « Lecteur » reste possible | non |
+| 17 | `reportVolError` | message d'erreur sur le volume cible (pas de System, disque trop petit…) : icône d'avertissement, bouton « Installer » grisé, « Lecteur » reste possible | oui, pour `min-system` |
 | 18 | `reportSysError` | message d'erreur sur la machine ou le System actif : matériel non pris en charge, erreur fatale | non |
 | 19 | `addAuditRec` | ajoute un enregistrement d'audit à écrire | non |
 | 20 | `checkAuditRec` | un enregistrement d'audit a une valeur donnée | non |
@@ -153,13 +153,13 @@ Proposé, rien n'est décidé :
 | --- | --- | --- |
 | ~~écran d'accueil~~ | PICT « Splash Screen » et « Color Splash Screen » | fait : `splash` ([note 21](21-ecran-d-accueil.md)) |
 | ~~fiche d'un paquet en installation personnalisée~~ | `inpc` et sa `TEXT` | fait : `packages[].about` ([note 22](22-fiche-d-un-paquet.md)) |
-| version minimale du System (question 9 de [PLAN.md](../PLAN.md)) | `checkGestalt` sur `sysv` et `reportSysError` pour le System actif, ou `checkFileVersion` sur `special-macs:System` et `reportVolError` pour la cible | `min-system`, déjà dans le schéma |
+| ~~version minimale du System~~ (question 9 de [PLAN.md](../PLAN.md)) | `checkGestalt` sur `sysv` et `reportSysError` pour le System actif, ou `checkFileVersion` sur `special-macs:System` et `reportVolError` pour la cible | fait : `min-system`, sur le System de la cible ([note 23](23-version-minimale-du-system.md)) |
 | mémoire minimale | `checkMinMemory` et `reportSysError` | `min-memory` |
 | destination recommandée (question 8 de [PLAN.md](../PLAN.md)) | `inpr` 300 et fonction d'initialisation | à étudier |
 | application dans un dossier choisi par l'utilisateur | `inpr` 300 en mode dossier, `intf` en `folder-user` | `folder: application`, déjà dans le schéma |
 | polices | `inff`, `special-font` | `folder: fonts`, déjà dans le schéma |
 | pages d'aide propres | PICT et `inpr` 300 | `help` |
-| scripts de plus de 10 Ko | `insz` | aucune : calculé par InstallerScript |
+| scripts de plus de 10 Ko | `insz` | aucune ; formule non retrouvée ([note 23](23-version-minimale-du-system.md)) |
 | contrôle de la version de l'Installer | `invs` | aucune |
 
 ## Limites
@@ -175,3 +175,4 @@ Proposé, rien n'est décidé :
 | 1er novembre 2026 | Rédaction. |
 | 1er novembre 2026 | Écran d'accueil pris en charge (note 21). |
 | 1er novembre 2026 | Fiche d'un paquet prise en charge par l'`inpc` (note 22). |
+| 1er novembre 2026 | `min-system` vérifié par `checkFileVersion` et `reportVolError` ; `insz` étudié, non écrit (note 23). |

@@ -90,7 +90,7 @@ InstallerScript refuse, avec le fichier, la ligne et la colonne :
 - une version source `$FFFFFFFF`, qui ne laisse pas de place à « plus récent » ;
 - un texte de plus de 254 octets pour l'écran de l'installation standard.
 
-Un `min-system` est signalé par un avertissement : le script ne le vérifie pas encore ([PLAN.md](../PLAN.md), question 9).
+Un `min-system` est signalé par un avertissement : le script ne le vérifie pas encore ([PLAN.md](../PLAN.md), question 9). Révisé : il est vérifié depuis la [note 23](23-version-minimale-du-system.md).
 
 [tests/check-script.py](../tests/check-script.py) construit avec Rez deux sources, l'une avec `vers` 1 et l'autre sans. Il fait écrire le script d'un kit de deux paquets (copie et suppression dans les Extensions, copie dans un sous-dossier des Control Panels, redémarrage), le relit avec le codec et le compare au contrat. Il vérifie aussi que chaque clause lisant le fork de ressources suit `checkFileRsrcForkExists` dans sa règle, que chaque clause désigne un `intf` existant, et que cinq kits fautifs sont refusés. `ctest` : 3 tests sur 3 réussis (`unit-tests`, `templates`, `script`).
 
@@ -171,7 +171,7 @@ Le test échoue bien quand le contrôle de la règle 5 est désactivé. Un scrip
   - le redémarrage.
 - Le SE/30 et System 7.0.1 n'ont pas été essayés avec ces scripts.
 - Les sources sont sur le disque de démarrage, dont le kit porte le nom ; le disque de distribution écrit par MakeInstaller est essayé dans la [note 16](16-disque-de-distribution.md).
-- Les dossiers `application` (choix du dossier par l'utilisateur, `folder-user`) et `fonts` sont refusés ; `min-system` n'est pas vérifié.
+- Les dossiers `application` (choix du dossier par l'utilisateur, `folder-user`) et `fonts` sont refusés ; `min-system` n'est pas vérifié (il l'est depuis la note 23).
 - Les textes de l'installation standard sont en anglais et fixes.
 - Une source sans `vers` ne met jamais à jour un fichier existant.
 - Comme dans la note 12, une cible dont le fork de données est vide et qui n'a pas de fork de ressources compte comme absente.
@@ -185,3 +185,4 @@ Le test échoue bien quand le contrôle de la règle 5 est désactivé. Un scrip
 | 31 octobre 2026 | Rédaction. |
 | 31 octobre 2026 | Contrôles du script compilé et option `--check` (A4, troisième partie). |
 | 31 octobre 2026 | Renvois vers la note 16 pour le disque de distribution et la concordance des sources. |
+| 1er novembre 2026 | `min-system` est maintenant vérifié sur le System de la cible ([note 23](23-version-minimale-du-system.md)). |

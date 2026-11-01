@@ -13,9 +13,9 @@
       "pattern": "^[^:]{1,27}$"
     },
     "min-system": {
-      "description": "Oldest System the kit installs on, as a quoted version: \"6.0.7\", \"7.1\". Not checked yet by the script: InstallerScript warns.",
+      "description": "Oldest System the kit installs on, as a quoted version: \"6.0.7\", \"7.1\". The Installer reads the version of the System on the target disk; when it is older, it says so and dims its Install button. A target disk without a System is accepted.",
       "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+      "pattern": "^[0-9]{1,2}\\.[0-9](\\.[0-9])?$"
     },
     "splash": {
       "description": "Splash screen: a picture the Installer shows when it opens, with an OK button, before Easy Install. Any text must be drawn in the picture. Without it, the Installer opens on Easy Install.",

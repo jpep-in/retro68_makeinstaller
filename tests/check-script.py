@@ -157,6 +157,34 @@ for what, kit, message in [
 result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
 check(result.returncode == 0, f"the script passes --check: {result.stderr}")
 
+# min-system: the version of the target's System, when there is one, and the
+# message that dims the Install button when it is older.
+result = installer_script("name: Test Kit\nmin-system: \"6.0.8\"\npackages:\n  - name: P\n"
+                          "    files: [{ name: Payload, source: Payload.bin, folder: target-disk }]\n")
+check(result.returncode == 0 and "min-system" not in result.stderr, f"min-system kit, no warning: {result.stderr}")
+res = {(t, i): codec.decode(t, d) for t, i, _, _, d in codec.resources(script)}
+rules = {i: [c["clause"] for c in v["clauses"]] for (t, i), v in res.items() if t == "inrl"}
+clauses = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
+check(res[("intf", 1)]["path"] == "special-macs:System", "the System file of the target")
+first = [r["id"] for r in res[("infr", 765)]["sets"][0]["rules"][:2]]
+check([rules[i] for i in first] == [["checkFileRsrcForkExists", "addAssertion"],
+                                    ["checkFileRsrcForkExists", "checkFileVersion", "addAssertion"]]
+      and clauses[first[1]][1]["fileSpec"] == 1 and clauses[first[1]][1]["version"] == "06088000",
+      "facts: a System on the target, and of version 6.0.8 or later")
+easy = [[r["id"] for r in s["rules"]] for s in res[("infr", 1)]["sets"]]
+error = ["checkAnyAssertion", "checkAnyNonAssertion", "reportVolError"]
+check(len(easy[0]) == 1 and rules[easy[0][0]] == error
+      and clauses[easy[0][0]][2]["text"] == "Test Kit needs System 6.0.8 or later on the target disk.\r",
+      "Easy Install: the message when the System is too old")
+check(rules[easy[1][0]] == ["checkAnyAssertion", "checkAnyNonAssertion"], "Easy Install: then no package")
+check(rules[res[("infr", 766)]["sets"][0]["rules"][0]["id"]] == error, "Custom Install: the same message")
+result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
+check(result.returncode == 0 and not result.stderr, f"the min-system script passes --check: {result.stderr}")
+result = installer_script("name: Test Kit\nmin-system: \"7.10\"\npackages:\n  - name: P\n"
+                          "    files: [{ name: Payload, source: Payload.bin, folder: target-disk }]\n")
+check(result.returncode == 3 and "min-system: Failed to match regex" in result.stderr,
+      f"a version that 'vers' cannot hold refused: {result.stderr.strip()}")
+
 
 def pict(width, height, version=1):
     """A PICT file: a 512-byte header, then an empty picture of that size."""
@@ -203,6 +231,15 @@ resource 'infr' (765) { { pickAll, { 1000 } } };
 resource 'infr' (1) { { pickFirst, { 1001 } } };
 resource 'infr' (766) { { pickAll, { 1002 } } };
 """
+def system_check(path):
+    """GOOD, and a global rule that reads the version of the file at PATH."""
+    return (GOOD.replace("resource 'infr' (765) { { pickAll, { 1000 } } };",
+                         "resource 'infr' (765) { { pickAll, { 1000; 1003 } } };")
+            + f"resource 'intf' (1) {{ format0 {{ 0, 'zsys', 'MACS', 0, \"{path}\" }} }};\n"
+            + "resource 'inrl' (1003) { 0, { checkFileRsrcForkExists { 1 }, checkFileVersion { 1, 0x06088000 },\n"
+            + "    reportVolError { \"Too old.\" } } };\n")
+
+
 COMMENTED = GOOD.replace("dontForceRestart, 0, 10,", "dontForceRestart, 1000, 10,")
 COMMENT = "resource 'inpc' (1000) { format1 { 0, 0, 0, 1024, 1000 } };\n"
 TEXT = "data 'TEXT' (1000) { \"Text\" };\n"
@@ -217,6 +254,8 @@ for what, text, message in [
     ("missing target", GOOD.replace("0, 1000,\n", "0, 2000,\n"), "its target 'intf' 2000 is missing"),
     ("missing framework", GOOD.replace("resource 'infr' (766)", "resource 'infr' (767)"), "'infr' 766: missing"),
     ("package cycle", GOOD.replace("{ 'infa', 1000 }", "{ 'infa', 1000; 'inpk', 1000 }"), "form a cycle"),
+    ("version of the System", system_check("special-macs:System"), None),
+    ("version of a file no atom copies", system_check(":Other"), "which no atom compares (profile rule 4)"),
     ("package comment", COMMENTED + COMMENT + TEXT + "data 'ICN#' (1024) { $\"00\" };\n", None),
     ("package comment without its text", COMMENTED + COMMENT, "its text 'TEXT' 1000 is missing"),
     ("package comment without its icon", COMMENTED + COMMENT + TEXT, "no 'ICN#', 'icl4', 'icl8' or 'ICON' 1024"),
