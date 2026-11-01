@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MakeInstaller KIT.yaml --installer INSTALLER.bin --script SCRIPT.bin -o DISK.dsk [--size SIZE]
-// MakeInstaller ... -o DISK.hda --driver-from TEMPLATE.hda [--size SIZE]
+// MakeInstaller KIT.yaml --installer INSTALLER.bin --script SCRIPT.bin -o DISK.dsk [--size SIZE] [--sources FOLDER]...
+// MakeInstaller ... -o DISK.hda --driver-from TEMPLATE.hda
 // Builds the distribution disk of a kit: an HFS volume named after the
 // kit, holding at its root Apple's Installer, the script that
-// InstallerScript wrote for the kit, and the kit's source files. A .hda
+// InstallerScript wrote for the kit, and the kit's source files, looked for
+// as InstallerScript does (--sources FOLDER, or beside the kit). A .hda
 // output wraps the volume in a partition map whose driver comes from
 // TEMPLATE, a partitioned image of the user's. SIZE is 800K, 1440K, or any
 // size in K or M; without it the volume is the smallest that holds the
@@ -176,7 +177,8 @@ std::vector<std::uint8_t> partitioned(const std::string& templatePath, const std
 int usage()
 {
     std::cerr << "usage: MakeInstaller KIT.yaml --installer INSTALLER.bin --script SCRIPT.bin -o DISK.dsk [--size SIZE]\n"
-                 "       MakeInstaller ... -o DISK.hda --driver-from TEMPLATE.hda [--size SIZE]\n";
+                 "                     [--sources FOLDER]...\n"
+                 "       MakeInstaller ... -o DISK.hda --driver-from TEMPLATE.hda\n";
     return 3;
 }
 
@@ -186,11 +188,14 @@ int main(int argc, char** argv)
 {
     std::map<std::string, std::string> options;
     std::string kitPath;
+    std::vector<std::string> folders;
     for (int k = 1; k < argc; ++k) {
         const std::string arg = argv[k];
         if ((arg == "--installer" || arg == "--script" || arg == "-o" || arg == "--size" || arg == "--driver-from")
             && k + 1 < argc)
             options[arg] = argv[++k];
+        else if (arg == "--sources" && k + 1 < argc)
+            folders.push_back(argv[++k]);
         else if (kitPath.empty() && !arg.empty() && arg[0] != '-')
             kitPath = arg;
         else
@@ -211,7 +216,7 @@ int main(int argc, char** argv)
     };
     try {
         const Kit kit = loadKit(kitPath);
-        const std::vector<SourceFile> sources = readSources(kit, kitPath);
+        const std::vector<SourceFile> sources = readSources(kit, sourceFolders(kitPath, folders));
         const MacFile installer = readMacBinary(readFileBytes(options["--installer"]));
         if (installer.type != kAppl || installer.creator != kKajr)
             throw Error(options["--installer"] + ": not Apple's Installer 4.x (type 'APPL', creator 'kajr')");

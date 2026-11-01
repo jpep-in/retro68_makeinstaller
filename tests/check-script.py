@@ -114,7 +114,7 @@ for i, clauses in rules.items():
 
 for what, kit, message in [
     ("application folder", "files: [{ name: A, source: Payload.bin, folder: application }]", "not supported yet"),
-    ("missing source", "files: [{ name: A, source: Absent.bin, folder: target-disk }]", "Absent.bin"),
+    ("missing source", "files: [{ name: A, source: Absent.bin, folder: target-disk }]", "Absent.bin: not found in"),
     ("same target twice", "files: [{ name: A, source: Payload.bin, folder: target-disk },"
                           " { name: a, source: Payload.bin, folder: target-disk }]", "already installed"),
     ("same name on the distribution disk", "files: [{ name: A, source: Payload.bin, folder: target-disk },"

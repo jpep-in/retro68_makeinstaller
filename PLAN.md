@@ -1,19 +1,17 @@
 # Plan de développement de MakeInstaller
 
-Plan en vigueur, révisé le 31 octobre 2026 après les essais des notes 09 à 16. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
+Plan en vigueur, révisé le 1er novembre 2026 après les essais des notes 09 à 17. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
 
 ## 1. Objet et périmètre
 
 ### 1.1 Objectif
 
-Un projet Retro68 écrit dans son `CMakeLists.txt` :
+Un projet Retro68 écrit dans son `CMakeLists.txt` ([§ 9](#9-fonction-cmake-add_installer), exemple complet dans [examples/hello](examples/hello/)) :
 
 ```cmake
 include(add_installer)
-add_installer(MonKit
-    KIT        kit.yaml
-    INSTALLER  "${APPLE_INSTALLER_BIN}"
-    DEPENDS    MonApplication_APPL)
+add_application(MonApplication main.c CREATOR Mapp)
+add_installer(MonKit KIT kit.yaml DEPENDS MonApplication_APPL)
 ```
 
 où `kit.yaml` décrit ce qu'on installe, avec la complétion de l'éditeur grâce au schéma du projet ([§ 7.1](#71-entrées)) :
@@ -21,14 +19,13 @@ où `kit.yaml` décrit ce qu'on installe, avec la complétion de l'éditeur grâ
 ```yaml
 # yaml-language-server: $schema=schema/macinstaller.schema.json
 name: Mon Kit
-min-system: "6.0.7"
 packages:
   - name: Mon Application
     files:
-      - { name: Mon Application, source: MonApplication.bin, folder: application }
+      - { name: Mon Application, source: MonApplication.bin, folder: target-disk, path: Mon Application }
 ```
 
-et obtient un volume HFS de distribution contenant l'Installer, le script et les fichiers. On l'ouvre depuis un Macintosh qui a déjà un System, on lance l'Installer : il évalue les règles, propose une installation standard ou personnalisée et installe sans jamais remplacer une version plus récente.
+et obtient, avec l'Installer d'Apple donné une fois pour toutes à la configuration (`APPLE_INSTALLER`), un volume HFS de distribution contenant l'Installer, le script et les fichiers. On l'ouvre depuis un Macintosh qui a déjà un System, on lance l'Installer : il évalue les règles, propose une installation standard ou personnalisée et installe sans jamais remplacer une version plus récente.
 
 ### 1.2 Livrables visés
 
@@ -187,8 +184,8 @@ Installer d'Apple, script, fichiers ──► MakeInstaller ──► volume, im
 | `InstallerScript` | lit le kit et ses fichiers sources ; écrit le `.r` du script (constantes des sources, ressources, règles du contrat, chaînes en MacRoman échappé) ; appelle Rez ; relit le script compilé et le contrôle avant de le publier | C++17 |
 | `MakeInstaller` | lit les fichiers d'entrée (MacBinary II validé), formate le volume, crée l'arborescence, copie les forks bruts et les métadonnées, place l'Installer et le script, relit le volume, enveloppe éventuellement en image partitionnée | libhfs |
 | Fonctions `infn` | fonctions de version (`invc`) et de règle (`inrf`) : lecteurs de version de ressources (par exemple les quatre octets qui suivent le nom d'un driver `.MPP`), détection d'une version illisible ; ressources de code `infn` du script, comme dans les exemples du SDK 4.0.3 | code 68000 lié par Retro68 en ressource plate (`--mac-flat`), inclus par Rez (`$$read`) ; prototype dans la [note 11](notes/11-paquets-dialogue-et-invc.md) |
-| `add_installer()` | fonction CMake | `add_custom_command`, `add_custom_target` |
-| Exemple | une application Retro68 propre et son kit, sans composant d'Apple | `add_application()`, `add_installer()` |
+| `add_installer()` | fonction CMake : script, puis disques, reconstruits selon le fichier de dépendances qu'écrit InstallerScript ([note 17](notes/17-add-installer-et-exemple.md)) | `add_custom_command` avec `DEPFILE`, `add_custom_target` |
+| Exemple | une application Retro68 propre et son kit, sans composant d'Apple ([examples/hello](examples/hello/)) | `add_application()`, `add_installer()` |
 
 ### 6.3 Arborescence du projet
 
@@ -200,7 +197,7 @@ retro68_makeinstaller/
   common/            couche commune : MacBinary, MacRoman, volumes HFS
   InstallerScript/   MakeInstaller/   functions/
   cmake/add_installer.cmake
-  examples/Installer/
+  examples/hello/    examples/sample/
   tests/             test de la couche commune, hfs-roundtrip, contre-épreuve hfsutils
 ```
 
@@ -209,7 +206,7 @@ retro68_makeinstaller/
 ### 7.1 Entrées
 
 - Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal, paquets, fichiers avec leur source MacBinary et leur dossier, suppressions. Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne.
-- Les fichiers MacBinary qu'il désigne, lus par la couche commune (note 13).
+- Les fichiers MacBinary qu'il désigne, lus par la couche commune (note 13). Une source relative est cherchée dans les dossiers que donne `--sources`, dans l'ordre, ou à côté du kit sans cette option ([note 17](notes/17-add-installer-et-exemple.md)).
 - Le `.r` n'est plus écrit à la main : InstallerScript le produit, lisible, pour qu'on puisse le relire ; il inclut `InstallerScriptTypes.r` et commence par les constantes des sources. Le profil de compatibilité 3.4 n'est pas exposé par le kit pour l'instant.
 
 ### 7.2 Script produit
@@ -240,11 +237,11 @@ Les chaînes sont vérifiées à la génération (MacRoman, longueur). La concor
 ### 7.4 Interface
 
 ```text
-InstallerScript kit.yaml -o "Mon Kit Script.bin" [--rez build/kit.r]
+InstallerScript kit.yaml -o "Mon Kit Script.bin" [--rez build/kit.r] [--sources <dossier>]... [--depfile build/kit.d]
 InstallerScript --check "Mon Kit Script.bin"
 ```
 
-Le schéma est intégré à l'outil. Le `.r` est écrit à côté du script, sauf si `--rez` donne un autre chemin. Codes de retour : 0 succès, 1 erreur de compilation, 2 erreur de contrôle, 3 entrée invalide.
+Le schéma est intégré à l'outil. Le `.r` est écrit à côté du script, sauf si `--rez` donne un autre chemin. `--depfile` écrit la règle Make des fichiers dont le script est fait : kit, `InstallerScriptTypes.r`, sources. Codes de retour : 0 succès, 1 erreur de compilation, 2 erreur de contrôle, 3 entrée invalide.
 
 ## 8. Spécification de MakeInstaller
 
@@ -253,9 +250,11 @@ Le schéma est intégré à l'outil. Le `.r` est écrit à côté du script, sau
 Le kit, l'Installer (type `APPL`, creator `kajr`) et le script qu'InstallerScript a écrit pour ce kit. Fichiers en MacBinary II : signature et CRC vérifiés, longueurs bornées, sections sans recouvrement, nom MacRoman. AppleSingle, AppleDouble et fichiers natifs viendront ensuite, chacun avec ses tests.
 
 ```text
-MakeInstaller kit.yaml --installer Installer.bin --script "Mon Kit Script.bin" -o "Mon Kit.dsk" [--size 800K]
+MakeInstaller kit.yaml --installer Installer.bin --script "Mon Kit Script.bin" -o "Mon Kit.dsk" [--size 800K] [--sources <dossier>]...
 MakeInstaller ... -o "Mon Kit.hda" --driver-from <image partitionnée de l'utilisateur>
 ```
+
+Les sources sont cherchées comme par InstallerScript.
 
 Codes de retour : 0 succès, 2 script qui ne correspond pas au kit, 3 entrée invalide.
 
@@ -280,10 +279,17 @@ Les sources sont à la racine : MakeInstaller ne crée pas de dossier tant que l
 
 ## 9. Fonction CMake `add_installer()`
 
-- Deux commandes : InstallerScript (dépend du `.r`, des inclusions, de la liste et des fichiers, de l'outil), puis MakeInstaller (dépend du script, de l'Installer, des fichiers, de l'outil) ; cible `<nom>_INSTALLER`.
-- Outils de l'hôte trouvés par `find_program`, jamais compilés pour la cible 68000.
-- `INSTALLER` non configuré : cible omise avec message. `INSTALLER` donné mais absent ou invalide, liste `FILES` impaire, paramètre inconnu : erreur de configuration. Option `MAKEINSTALLER_STRICT` qui exige l'image (intégration continue).
-- Dépendances : `DEPFILE` ou liste explicite des inclusions Rez ; dépendance sur le fichier produit (`.bin`) et sur sa cible.
+Faite et essayée ([note 17](notes/17-add-installer-et-exemple.md)) :
+
+```cmake
+add_installer(<nom> KIT <kit.yaml> [SCRIPT <nom de fichier>] [SIZE <taille>] [SOURCES <dossier>...] [DEPENDS <cible>...])
+```
+
+- Cible `<nom>_INSTALLER` : le script par InstallerScript, puis `<nom>.dsk` et, avec l'image du driver, `<nom>.hda` par MakeInstaller, dans le dossier binaire courant.
+- Dépendances : le script dépend du kit, de l'outil et du fichier de dépendances qu'écrit InstallerScript (kit, `InstallerScriptTypes.r`, sources) ; les disques dépendent du script, de l'Installer, de l'outil et de l'image du driver. `DEPENDS` donne les cibles qui construisent les sources, comme `<application>_APPL`. Sources cherchées dans le dossier binaire courant, puis à côté du kit, sauf si `SOURCES` en donne d'autres.
+- Fichiers de la machine, dans le cache : `APPLE_INSTALLER`, `MAKEINSTALLER_DRIVER_FROM`, `MAKEINSTALLER_TOOLS`. Outils de l'hôte trouvés par `find_program`, jamais compilés pour la cible 68000.
+- Sans `APPLE_INSTALLER` : script seul, avec un message ; `MAKEINSTALLER_STRICT` en fait une erreur (intégration continue). Installer absent ou d'un autre type et creator, image sans Driver Descriptor Map, argument inconnu : erreur de configuration.
+- CMake 3.20 au moins, pour `DEPFILE` avec les générateurs Makefile.
 
 ## 10. Tests
 
@@ -294,7 +300,7 @@ Les sources sont à la racine : MakeInstaller ne crée pas de dossier tant que l
 | Graphe | références valides, facultatives, manquantes, cycles, atomes partagés | publics |
 | Entrées | MacBinary valides et malformés, forks vides, data seul | publics |
 | Volume | relecture des forks et métadonnées ; volume plein ; noms français, collisions | publics |
-| CMake | construction propre, seconde construction sans action, modification d'une inclusion, d'un fichier, de l'outil ; chemins avec espaces ; deux kits en parallèle | publics |
+| CMake | construction propre, seconde construction sans action, modification d'un fichier, du kit, de chaque outil ; chemins avec espaces ; deux kits en parallèle ; Make et Ninja ([note 17](notes/17-add-installer-et-exemple.md)) | publics |
 | Émulation | matrices de la section 11 sous Snow, avec captures et état final du disque, échecs et délais consignés | Installer et Systems de l'utilisateur |
 | Matériel | Plus et SE/30, BlueSCSI | de l'utilisateur |
 | Oracle historique (facultatif) | MPW Rez et ScriptCheck 3.4b2 / 4.0.3 sous émulation sur un jeu réduit | de l'utilisateur |
@@ -352,8 +358,8 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 ### A6 · CMake et exemple
 
-- [ ] `add_installer()`, mode strict, exemple avec une application propre.
-- Sortie : construction propre puis incrémentale correcte, sans corpus d'Apple.
+- [x] `add_installer()`, mode strict, exemple avec une application propre ([note 17](notes/17-add-installer-et-exemple.md))
+- Sortie : construction propre puis incrémentale correcte, sans corpus d'Apple. Atteinte le 1er novembre 2026 : script construit et reconstruit sans fichier d'Apple, disques avec un faux Installer, sous Make et Ninja ; avec l'Installer du corpus, l'exemple s'installe et se lance sous Snow (note 17).
 
 ### A7 · Ressources du System et kit Mamba
 
@@ -365,6 +371,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 ### A8 · Publication
 
 - [ ] Licence, notices, revue des archives (aucun fichier d'Apple), documentation.
+- [ ] Installation des outils et de `add_installer.cmake` dans la toolchain Retro68, pour qu'un projet n'ait plus à donner `CMAKE_MODULE_PATH` ni `MAKEINSTALLER_TOOLS`.
 - [ ] Contributions C1 et C2 à Retro68 ; discussion avec le mainteneur sur une intégration.
 - Sortie : dépôt public avec exemple propre, preuves reproductibles, limites affichées.
 
@@ -424,3 +431,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 31 octobre 2026 | A4, deuxième partie (note 15) : `InstallerScriptTypes.r` vérifié sur les scripts d'Apple, script écrit et compilé par InstallerScript, cas du contrat A0 rejoués sous Snow ; constantes en tête du `.r` au lieu d'un en-tête séparé ; contribution C4 et question 9 ajoutées. |
 | 31 octobre 2026 | A4 terminée : contrôles du script compilé et option `--check` (note 15) ; § 7.3 réécrit pour un `.r` généré, la concordance des sources passe à MakeInstaller. |
 | 31 octobre 2026 | A5 faite (note 16) : MakeInstaller écrit, relit et publie le disque de distribution, `.dsk` ou `.hda` ; installation depuis le vrai Finder sous Snow ; § 8 réécrit ; question 1 en partie close ; destination par défaut sous System 6.0.8. |
+| 1er novembre 2026 | A6 faite (note 17) : `add_installer()`, option `--sources` et fichier de dépendances des outils, exemple `examples/hello` installé et lancé sous Snow ; § 1.1 et § 9 réécrits ; installation dans la toolchain ajoutée à A8. |

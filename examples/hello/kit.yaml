@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../schema/macinstaller.schema.json
+# The kit of the example: Hello, in a folder at the root of the target disk.
+# Hello.bin is built by add_application(), in the binary folder.
+name: Hello Kit
+packages:
+  - name: Hello
+    description: Hello 1.0, an application built with Retro68.
+    files:
+      - { name: Hello, source: Hello.bin, folder: target-disk, path: Hello Folder }

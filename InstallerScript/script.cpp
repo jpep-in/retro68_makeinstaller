@@ -114,17 +114,22 @@ struct Target {
 
 class Writer {
 public:
-    Writer(const Kit& kit, const std::string& kitPath) : kit(kit), kitPath(kitPath) {}
+    Writer(const Kit& kit, const std::string& kitPath, const std::vector<std::string>& folders)
+        : kit(kit), kitPath(kitPath), folders(folders)
+    {
+    }
 
     ScriptSource write()
     {
-        for (const SourceFile& f : readSources(kit, kitPath))
+        for (const SourceFile& f : readSources(kit, folders)) {
             addSource(f);
+            out.sourcePaths.push_back(f.path);
+        }
         for (const KitPackage& p : kit.packages) {
             if (p.files.empty() && p.removals.empty())
                 throw Error(where(p.place) + "this package installs nothing");
             for (const KitFile& f : p.files)
-                addTarget(f, sourceByPath.at(sourcePath(f, kitPath)));
+                addTarget(f, sourceByPath.at(sourcePath(f, folders)));
             for (const KitFile& f : p.removals)
                 addTarget(f, nullptr);
         }
@@ -146,6 +151,7 @@ public:
 private:
     const Kit& kit;
     const std::string& kitPath;
+    const std::vector<std::string>& folders;
     std::vector<std::unique_ptr<Source>> sources;
     std::map<std::string, const Source*> sourceByPath;
     std::vector<Target> targets;
@@ -353,9 +359,9 @@ private:
 
 } // namespace
 
-ScriptSource writeScriptSource(const Kit& kit, const std::string& kitPath)
+ScriptSource writeScriptSource(const Kit& kit, const std::string& kitPath, const std::vector<std::string>& folders)
 {
-    return Writer(kit, kitPath).write();
+    return Writer(kit, kitPath, folders).write();
 }
 
 } // namespace makeinstaller

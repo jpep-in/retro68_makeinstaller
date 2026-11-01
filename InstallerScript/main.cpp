@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// InstallerScript KIT.yaml -o SCRIPT.bin [--rez SCRIPT.r]
+// InstallerScript KIT.yaml -o SCRIPT.bin [--rez SCRIPT.r] [--sources FOLDER]... [--depfile FILE]
 // InstallerScript --check SCRIPT.bin
 // Writes the Installer script of a kit: its Rez source (beside the script,
 // unless --rez says where), then the script compiled by Rez with
 // InstallerScriptTypes.r, in MacBinary, published only once its checks
-// pass. --check checks a script that exists. Exit codes: 0 success, 1 Rez
-// failed, 2 the script fails its checks, 3 invalid input.
+// pass. The kit's relative sources are looked for in each --sources FOLDER
+// in turn, or else beside the kit. --depfile writes the files the script
+// was made from, as a Make rule for build systems. --check checks a script
+// that exists. Exit codes: 0 success, 1 Rez failed, 2 the script fails its
+// checks, 3 invalid input.
 #include "check.h"
 #include "error.h"
 #include "kit.h"
 #include "macbinary.h"
 #include "macroman.h"
 #include "script.h"
+#include "sources.h"
 
 #include <filesystem>
 #include <fstream>
@@ -52,9 +56,32 @@ bool passes(const std::string& path, const CheckResult& result)
     return result.errors.empty();
 }
 
+// A Make rule, the format of depfiles: TARGET depends on INPUTS.
+// shortcut: only spaces and '#' are escaped; escape '$' and '\' as well
+// when a path needs them.
+void writeDepfile(const std::string& path, const std::string& target, const std::vector<std::string>& inputs)
+{
+    auto escaped = [](const std::string& name) {
+        std::string e;
+        for (char c : name) {
+            if (c == ' ' || c == '#')
+                e += '\\';
+            e += c;
+        }
+        return e;
+    };
+    std::ofstream depfile(path, std::ios::binary);
+    depfile << escaped(target) << ":";
+    for (const std::string& input : inputs)
+        depfile << " \\\n  " << escaped(input);
+    depfile << "\n";
+    if (depfile.close(), !depfile)
+        throw Error(path + ": cannot write");
+}
+
 int usage()
 {
-    std::cerr << "usage: InstallerScript KIT.yaml -o SCRIPT.bin [--rez SCRIPT.r]\n"
+    std::cerr << "usage: InstallerScript KIT.yaml -o SCRIPT.bin [--rez SCRIPT.r] [--sources FOLDER]... [--depfile FILE]\n"
                  "       InstallerScript --check SCRIPT.bin\n";
     return 3;
 }
@@ -63,11 +90,14 @@ int usage()
 
 int main(int argc, char** argv)
 {
-    std::string kitPath, output, rezPath, checkPath;
+    std::string kitPath, output, rezPath, checkPath, depfile;
+    std::vector<std::string> folders;
     for (int k = 1; k < argc; ++k) {
         const std::string arg = argv[k];
-        if ((arg == "-o" || arg == "--rez" || arg == "--check") && k + 1 < argc)
-            (arg == "-o" ? output : arg == "--rez" ? rezPath : checkPath) = argv[++k];
+        if ((arg == "-o" || arg == "--rez" || arg == "--check" || arg == "--depfile") && k + 1 < argc)
+            (arg == "-o" ? output : arg == "--rez" ? rezPath : arg == "--check" ? checkPath : depfile) = argv[++k];
+        else if (arg == "--sources" && k + 1 < argc)
+            folders.push_back(argv[++k]);
         else if (kitPath.empty() && !arg.empty() && arg[0] != '-')
             kitPath = arg;
         else
@@ -76,7 +106,7 @@ int main(int argc, char** argv)
 
     try {
         if (!checkPath.empty()) {
-            if (!kitPath.empty() || !output.empty())
+            if (!kitPath.empty() || !output.empty() || !folders.empty() || !depfile.empty())
                 return usage();
             const MacFile script = readMacBinary(readFileBytes(checkPath));
             return passes(checkPath, checkScript(readResources(script.rsrc))) ? 0 : 2;
@@ -88,7 +118,7 @@ int main(int argc, char** argv)
             rezPath = std::filesystem::path(script).replace_extension(".r").string();
 
         Kit kit = loadKit(kitPath);
-        ScriptSource source = writeScriptSource(kit, kitPath);
+        ScriptSource source = writeScriptSource(kit, kitPath, sourceFolders(kitPath, folders));
         for (const std::string& w : source.warnings)
             std::cerr << "warning: " << w << "\n";
         std::ofstream rez(rezPath, std::ios::binary);
@@ -118,6 +148,11 @@ int main(int argc, char** argv)
         compiled.name = name;
         writeFileBytes(partial, writeMacBinary(compiled));
         std::filesystem::rename(partial, output);
+        if (!depfile.empty()) {
+            std::vector<std::string> inputs = {kitPath, RINCLUDES_PATH "/InstallerScriptTypes.r"};
+            inputs.insert(inputs.end(), source.sourcePaths.begin(), source.sourcePaths.end());
+            writeDepfile(depfile, output, inputs);
+        }
 
         std::size_t files = 0, removals = 0;
         for (const KitPackage& p : kit.packages) {

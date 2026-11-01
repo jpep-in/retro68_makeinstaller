@@ -20,13 +20,18 @@ struct SourceFile {
     Place place; // of the first kit file that installs it
 };
 
-// The host path of the source of kit file F.
-std::string sourcePath(const KitFile& f, const std::string& kitPath);
+// Where the relative sources of a kit are looked for, in order: FOLDERS,
+// as --sources gives them, or else the kit's own folder.
+std::vector<std::string> sourceFolders(const std::string& kitPath, const std::vector<std::string>& folders);
+
+// The host path of the source of kit file F: the first of FOLDERS that holds
+// it, unless the source is an absolute path. Throws Error if none holds it.
+std::string sourcePath(const KitFile& f, const std::vector<std::string>& folders);
 
 // Each source file of the kit once, in the order of the kit. Throws Error,
-// with the place in the kit, for a file that cannot be read, or for two
-// sources that would bear the same name on the disk.
-std::vector<SourceFile> readSources(const Kit& kit, const std::string& kitPath);
+// with the place in the kit, for a file that cannot be found or read, or for
+// two sources that would bear the same name on the disk.
+std::vector<SourceFile> readSources(const Kit& kit, const std::vector<std::string>& folders);
 
 // HFS ignores case in names; ASCII is enough to catch the usual mistakes.
 std::string folded(std::string name);

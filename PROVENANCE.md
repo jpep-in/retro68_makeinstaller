@@ -43,6 +43,8 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | [InstallerScript/sources.cpp](InstallerScript/sources.cpp) et son en-tête | — | — | GPL-3.0-or-later |
 | [MakeInstaller/main.cpp](MakeInstaller/main.cpp) | Inside Macintosh: Devices (Driver Descriptor Map, carte des partitions) ; `scripts/partition-image.py` du dépôt Mamba, du même auteur, pour la méthode ; drapeaux du Finder d'Inside Macintosh: Macintosh Toolbox Essentials | disposition des blocs 0 et 1 et des champs de taille de la carte ; aucun driver : il vient de l'image de l'utilisateur | GPL-3.0-or-later |
 | [tests/check-disk.py](tests/check-disk.py) | spécification MacBinary II ; carte des partitions | — | GPL-3.0-or-later |
+| [cmake/add_installer.cmake](cmake/add_installer.cmake), [tests/check-cmake.py](tests/check-cmake.py) | documentation de CMake ; `add_application.cmake` de Retro68, lu pour la forme d'une fonction de toolchain | — | GPL-3.0-or-later |
+| [examples/hello](examples/hello/) | Inside Macintosh: Macintosh Toolbox Essentials (initialisation de la Toolbox, fenêtres, événements) ; `Multiverse.r` de Retro68 pour le type `vers` | — | GPL-3.0-or-later |
 
 ## Outils et données employés, non inclus
 
@@ -66,3 +68,4 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | 31 octobre 2026 | Types Rez, génération du script, lecteur de fork de ressources et leurs tests (A4, deuxième partie). |
 | 31 octobre 2026 | Contrôles du script compilé (A4, troisième partie). |
 | 31 octobre 2026 | MakeInstaller, liste partagée des sources et leur test (A5). |
+| 1er novembre 2026 | Fonction CMake, exemple `hello` et leur test (A6). |

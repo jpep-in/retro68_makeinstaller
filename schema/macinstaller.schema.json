@@ -64,7 +64,7 @@
       "properties": {
         "name": { "$ref": "#/definitions/macName" },
         "source": {
-          "description": "MacBinary II file to install, relative to this kit file (for example a .bin built by Retro68).",
+          "description": "MacBinary II file to install, for example a .bin built by Retro68. A relative path is looked for in the folders that --sources gives (with add_installer(): the binary folder, then the kit's folder), or else beside this kit file.",
           "type": "string",
           "minLength": 1
         },

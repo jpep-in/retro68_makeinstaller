@@ -72,6 +72,10 @@ add_test(NAME disk COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/
     $<TARGET_FILE:InstallerScript> $<TARGET_FILE:MakeInstaller> "${REZ}" "${CMAKE_CURRENT_BINARY_DIR}/test-work/disk")
 add_test(NAME script COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-script.py"
     $<TARGET_FILE:InstallerScript> "${REZ}" "${CMAKE_CURRENT_BINARY_DIR}/test-work/script")
+# add_installer() in a Retro68 project: examples/hello, built with the toolchain.
+add_test(NAME cmake COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-cmake.py"
+    "${CMAKE_COMMAND}" "${RETRO68_TOOLCHAIN}/m68k-apple-macos/cmake/retro68.toolchain.cmake"
+    $<TARGET_FILE_DIR:InstallerScript> "${REZ}" "${CMAKE_CURRENT_BINARY_DIR}/test-work/cmake")
 
 add_executable(hfs-roundtrip tests/hfs-roundtrip.cpp)
 target_link_libraries(hfs-roundtrip PRIVATE installer_common)

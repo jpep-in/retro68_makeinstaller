@@ -18,19 +18,36 @@ std::string folded(std::string name)
     return name;
 }
 
-std::string sourcePath(const KitFile& f, const std::string& kitPath)
+std::vector<std::string> sourceFolders(const std::string& kitPath, const std::vector<std::string>& folders)
 {
-    return (std::filesystem::path(kitPath).parent_path() / f.source).lexically_normal().string();
+    if (!folders.empty())
+        return folders;
+    const std::string folder = std::filesystem::path(kitPath).parent_path().string();
+    return {folder.empty() ? "." : folder};
 }
 
-std::vector<SourceFile> readSources(const Kit& kit, const std::string& kitPath)
+std::string sourcePath(const KitFile& f, const std::vector<std::string>& folders)
+{
+    if (std::filesystem::path(f.source).is_absolute())
+        return std::filesystem::path(f.source).lexically_normal().string();
+    std::string searched;
+    for (const std::string& folder : folders) {
+        const std::filesystem::path path = (std::filesystem::path(folder) / f.source).lexically_normal();
+        if (std::filesystem::exists(path))
+            return path.string();
+        searched += (searched.empty() ? "" : ", ") + folder;
+    }
+    throw Error(where(f.place) + f.source + ": not found in " + searched);
+}
+
+std::vector<SourceFile> readSources(const Kit& kit, const std::vector<std::string>& folders)
 {
     std::vector<SourceFile> sources;
     std::set<std::string> paths;
     std::map<std::string, std::string> byDiskName; // folded name -> source, as the kit writes it
     for (const KitPackage& p : kit.packages)
         for (const KitFile& f : p.files) {
-            SourceFile s{f.source, sourcePath(f, kitPath), f.name, {}, f.place};
+            SourceFile s{f.source, sourcePath(f, folders), f.name, {}, f.place};
             if (!paths.insert(s.path).second)
                 continue;
             if (auto [other, added] = byDiskName.emplace(folded(f.name), f.source); !added)
