@@ -206,7 +206,7 @@ public:
           << "   " << kitPath << ". Edit the kit rather than this file. */\n"
           << "#include \"InstallerScriptTypes.r\"\n";
         writeSources();
-        if (!resources.empty() || kit.minSystemVersion)
+        if (!resources.empty() || checksSystem())
             resource("intf", kSystemSpec) << "{ format0 { 0, 'zsys', 'MACS', 0, \"special-macs:System\" } };\n";
         std::size_t next = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p)
@@ -539,6 +539,28 @@ private:
         return "addUserDescription { " + quoted(macRoman + "\r") + " }";
     }
 
+    // A package that puts a file in the System Folder, or a resource in the
+    // System, needs a System on the target disk: without one, the Installer
+    // would make a System Folder of its own, which nothing starts up from.
+    bool needsSystem(std::size_t index) const
+    {
+        const KitPackage& p = kit.packages[index];
+        return std::any_of(p.files.begin(), p.files.end(), [](const KitFile& f) { return f.folder != "target-disk"; })
+               || std::any_of(resources.begin(), resources.end(),
+                              [&](const ResourceTarget& t) { return t.package == index; });
+    }
+
+    // Whether the script needs the fact that the target disk has a System.
+    bool checksSystem() const
+    {
+        if (kit.minSystemVersion)
+            return true;
+        for (std::size_t p = 0; p < kit.packages.size(); ++p)
+            if (needsSystem(p))
+                return true;
+        return false;
+    }
+
     // The two conditions under which the System of the target disk is too
     // old for the kit: there is one, and it is not min-system or later.
     static std::vector<std::string> systemTooOld()
@@ -580,14 +602,17 @@ private:
              "   resource fork: without it, the Installer gives a file that has none an\n"
              "   empty one. Newer means strictly newer than the source. */\n";
         std::vector<int> global;
-        if (kit.minSystemVersion) {
-            // min-system: the System of the target disk, if there is one, and
-            // whether it is that version or later.
-            r << "#define kTargetSystem " << nextAssertion++ << "\n#define kTargetSystemFits " << nextAssertion++ << "\n";
+        if (checksSystem()) {
+            // The System of the target disk, if there is one, and for
+            // min-system whether it is that version or later.
             const std::string system = std::to_string(kSystemSpec), guard = "checkFileRsrcForkExists { " + system + " }";
+            r << "#define kTargetSystem " << nextAssertion++ << "\n";
             global.push_back(rule({guard, "addAssertion { { kTargetSystem } }"}));
-            global.push_back(rule({guard, "checkFileVersion { " + system + ", " + hex(kit.minSystemVersion) + " }",
-                                   "addAssertion { { kTargetSystemFits } }"}));
+            if (kit.minSystemVersion) {
+                r << "#define kTargetSystemFits " << nextAssertion++ << "\n";
+                global.push_back(rule({guard, "checkFileVersion { " + system + ", " + hex(kit.minSystemVersion) + " }",
+                                       "addAssertion { { kTargetSystemFits } }"}));
+            }
         }
         for (const Target& t : targets) {
             if (!t.source)
@@ -620,8 +645,8 @@ private:
             framework(765, "pickAll", {global});
 
         r << "\n/* Easy Install (framework 1): a set per package, whose first rule that\n"
-             "   holds decides. A package is left out if one of its files is there\n"
-             "   without a version, if one of its resources is unreadable, if another\n"
+             "   holds decides. A package is left out if it goes in the System Folder\n"
+             "   of a disk that has none, if one of its files is there without a version, if one of its resources is unreadable, if another\n"
              "   resource holds its ID, if all are up to date, or if a resource\n"
              "   replaced by name is newer. */\n";
         std::vector<std::vector<int>> easy;
@@ -635,6 +660,11 @@ private:
             std::vector<int> set;
             if (kit.minSystemVersion)
                 set.push_back(rule(systemTooOld()));
+            if (needsSystem(p))
+                set.push_back(rule({"checkAnyNonAssertion { { kTargetSystem } }",
+                                    text(package.name + " goes in the System Folder, which the target disk lacks: "
+                                             + package.name + " is left out.",
+                                         package.place)}));
             std::vector<std::string> upToDate, newerByName;
             for (std::size_t k = first; k < end; ++k) {
                 const Target& t = targets[k];
@@ -676,7 +706,8 @@ private:
 
         r << "\n/* Custom Install (framework 766): a package is listed unless one of its\n"
              "   files is newer on the target disk, or there without a version, or one\n"
-             "   of its resources is newer, unreadable, or its ID holds another. */\n";
+             "   of its resources is newer, unreadable, or its ID holds another, or it\n"
+             "   goes in the System Folder of a disk that has none. */\n";
         std::vector<int> custom;
         if (kit.minSystemVersion)
             custom.push_back(rule(systemError()));
@@ -684,6 +715,8 @@ private:
         for (std::size_t p = 0; p < kit.packages.size(); ++p) {
             const KitPackage& package = kit.packages[p];
             std::vector<std::string> clauses;
+            if (needsSystem(p))
+                clauses.push_back("checkAnyAssertion { { kTargetSystem } }");
             for (std::size_t k = first; k < first + package.files.size(); ++k) {
                 clauses.push_back("checkAnyNonAssertion { { " + targets[k].prefix + "Newer } }");
                 clauses.push_back("checkAnyNonAssertion { { " + targets[k].prefix + "NoVers } }");

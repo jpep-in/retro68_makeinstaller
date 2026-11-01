@@ -112,10 +112,16 @@ check(raw_res[("TEXT", 1000)] == "Payload 2.0, for the test.\rCafé: a second li
 check(raw_res[("ICN#", 1024)] == ICON and raw_res[("icl4", 1024)] == bytes(512) and ("ICON", 1024) not in raw_res,
       "the icon family of the source, at ID 1024")
 
-check([(s["flags"], len(s["rules"])) for s in res[("infr", 765)]["sets"]] == [(0x8000, 12)],
-      "framework 765: six rules per copied file")
-check([(s["flags"], len(s["rules"])) for s in res[("infr", 1)]["sets"]] == [(0, 3), (0, 3)],
-      "Easy Install: one set per package")
+check([(s["flags"], len(s["rules"])) for s in res[("infr", 765)]["sets"]] == [(0x8000, 13)],
+      "framework 765: the target's System, then six rules per copied file")
+check([(s["flags"], len(s["rules"])) for s in res[("infr", 1)]["sets"]] == [(0, 3), (0, 4)],
+      "Easy Install: one set per package, Notes going in the System Folder")
+system_rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
+notes_first = system_rules[res[("infr", 1)]["sets"][1]["rules"][0]["id"]]
+check([c["clause"] for c in notes_first] == ["checkAnyNonAssertion", "addUserDescription"]
+      and "the target disk lacks" in notes_first[1]["text"],
+      "Notes is left out, with a message, on a disk without a System")
+check(res[("intf", 1)]["path"] == "special-macs:System", "the System file of the target, for that fact")
 check([(s["flags"], len(s["rules"])) for s in res[("infr", 766)]["sets"]] == [(0x8000, 2)],
       "Custom Install: one rule per package")
 
@@ -320,13 +326,14 @@ check([(res[("invc", i)]["codeType"], res[("invc", i)]["codeID"]) for i in (1, 2
 check([(res[("inrf", i)]["codeID"], res[("inrf", i)]["refCon"]) for i in range(2000, 2008)]
       == [(2000, 1), (2000, 2), (2000, 3), (2000, 4), (2001, 1), (2001, 2), (2001, 3), (2001, 4)],
       "four questions to each copy of checkResource")
-check([len(s["rules"]) for s in res[("infr", 765)]["sets"]] == [8], "framework 765: four facts per resource")
-check([len(s["rules"]) for s in res[("infr", 1)]["sets"]] == [5, 4],
-      "Easy Install: taken, unreadable, up to date, newer for a resource replaced by name, add")
+check([len(s["rules"]) for s in res[("infr", 765)]["sets"]] == [9],
+      "framework 765: the target's System, then four facts per resource")
+check([len(s["rules"]) for s in res[("infr", 1)]["sets"]] == [6, 5],
+      "Easy Install: no System, taken, unreadable, up to date, newer for a resource replaced by name, add")
 rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
 custom = rules[res[("infr", 766)]["sets"][0]["rules"][0]["id"]]
-check([c["clause"] for c in custom] == ["checkAnyNonAssertion"] * 3 + ["addCustomItems"],
-      "Custom Install lists the driver unless newer, unreadable or its ID taken")
+check([c["clause"] for c in custom] == ["checkAnyAssertion"] + ["checkAnyNonAssertion"] * 3 + ["addCustomItems"],
+      "Custom Install lists the driver if the target has a System, unless newer, unreadable or its ID taken")
 result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
 check(result.returncode == 0 and not result.stderr, f"the P2 script passes --check: {result.stderr}")
 

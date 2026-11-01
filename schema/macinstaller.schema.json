@@ -188,7 +188,7 @@
       "pattern": "^[^:]{1,31}$"
     },
     "folder": {
-      "description": "Where the file goes. The Installer finds the System Folder of the target and its special folders by itself, under the names that System gives them, and creates the missing ones; on a target with System 6 it puts them all in the System Folder. InstallerScript does not support application and fonts yet.",
+      "description": "Where the file goes. The Installer finds the System Folder of the target and its special folders by itself, under the names that System gives them, and creates the missing ones; on a target with System 6 it puts them all in the System Folder. A package with a file anywhere but target-disk is left out, with a message, on a target disk without a System. InstallerScript does not support application and fonts yet.",
       "type": "string",
       "enum": [
         "target-disk",

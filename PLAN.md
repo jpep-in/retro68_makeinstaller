@@ -341,7 +341,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 - [x] Script 3.4 neuf (codec et Rez) installé par les Installer 3.4.3 et 4.0.3 sous System 6.0.8 ; installation personnalisée à cases à cocher sous 4.0.3 ([note 09](notes/09-premieres-installations-et-dates.md))
 - [x] **A1-4x** : codec étendu au format 4, relu sur les scripts 4.0 et 4.0.3 du corpus ; script 4.x neuf installé par l'Installer 4.0.3 ; décision par la ressource `vers` ; framework 766 qui masque un paquet à jour ([note 10](notes/10-format-4-et-comparaison-par-version.md))
-- [ ] Avec et sans `invs` (3.4, 3.4.3, 4.0.3) sous les deux moteurs.
+- [x] Scripts du format 4 sans `invs`, sous l'Installer 4.0 et la 4.0.3 : mêmes résultats, sauf les dates des fichiers installés ([note 24](notes/24-questions-ouvertes.md)) ; la 3.4 et la 3.4.3 ne sont pas essayées, le Finder ne leur ouvrant pas nos scripts (creator `kajr`, le leur est `bbkr`).
 - Sortie : installation réelle d'un script 4.x neuf, cible relue.
 
 ### A2 · Sémantique
@@ -352,7 +352,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 - [x] `invc` qui échoue : version maximale renvoyée, cible conservée, paquet retiré par la règle ; `invc` et fonction de règle liés par Retro68 ([note 11](notes/11-paquets-dialogue-et-invc.md))
 - [x] Réinstallation, cible sans System, `infs` en cible, System 6.0.7 et 6.0.8 sur Plus, 6.0.8 et 7.0.1 sur SE/30 ([note 11](notes/11-paquets-dialogue-et-invc.md))
 - [x] System 7.0.1 complet, 7.5.3 et Mac OS 8.1 sur un banc allégé, dossiers spéciaux, redémarrage après une installation dans le System actif ([note 18](notes/18-ressources-du-system.md), [note 19](notes/19-dossiers-speciaux-et-system-7.md)) ; System 7.1 écarté par l'utilisateur.
-- [ ] Reste d'« Installer Temp » sous 6.0.7 vérifié depuis le vrai Finder.
+- [x] Reste d'« Installer Temp » sous 6.0.7 vérifié depuis le vrai Finder : aucun ([note 24](notes/24-questions-ouvertes.md)).
 - Sortie : résultats conformes au contrat A0, ou contrat révisé. Contrat révisé le 31 octobre 2026 ([§ 3](#3-contrat-de-protection)).
 
 ### A3 · Couche fichier
@@ -401,7 +401,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 | --- | --- | --- |
 | Comportement de l'Installer 4.0.3 différent de la documentation | protection incomplète | matrice A2 avant tout composant système |
 | Différences entre moteurs (dates après remplacement, recherche des sources) | cible dans un état différent selon le moteur | un moteur de référence par profil ; essais comparés |
-| Installer 4.0.3 avec peu de mémoire | refus ou lenteur | 6.0.7 essayé sur un Plus de 4 Mo (note 11) ; mesures sur 1 et 2 Mo à faire |
+| Installer 4.0.3 avec peu de mémoire | refus ou lenteur | installe sur un Plus de 1 et 2 Mo en 6.0.8, sous Snow (note 24) ; à confirmer sur matériel |
 | `invc` en 68000 mal écrit | version fausse, ressource remplacée à tort | code minimal sans globale ni littéral, désassemblé, testé sous Snow sur 68000 et 68030 (note 11) |
 | Fichiers remplacés laissés dans « Installer Temp » si l'Installer ne quitte pas normalement, ou après une installation dans le System actif | anciens fichiers et dossier « Dossier Système » sur la cible ; après une installation dans le System actif, « Installer Cleanup » les retire au redémarrage, de 6.0.8 à Mac OS 8.1 (note 19) | à vérifier après une sortie anormale et sur matériel ; le signaler dans la documentation du kit |
 | Place libre sur le disque de démarrage | une installation dans le System actif demande la place d'un System entier (599 Ko pour 575 Ko, note 18), et l'Installer refuse sans elle | le dire dans la documentation du kit ; installer sur une cible inactive quand c'est possible |
@@ -414,14 +414,14 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 ## 13. Questions ouvertes
 
-1. Comment l'Installer lancé seul choisit-il son script parmi plusieurs documents ? Avec un seul script posé à côté de lui, il l'ouvre (note 16) ; le cas de plusieurs scripts reste à essayer.
+1. ~~Comment l'Installer lancé seul choisit-il son script parmi plusieurs documents ?~~ Avec un seul, il l'ouvre (note 16) ; avec deux, une alerte propose « Choisir », qui ouvre le dialogue d'ouverture standard (note 24).
 2. ~~Versions égales : l'Installer 4.0.3 remplace-t-il le fichier ?~~ Oui (note 10, cas v4).
 3. ~~L'Installer 4.0.3 accepte-t-il des `infs` en cible ?~~ Oui, avec la même comparaison de version qu'un `intf` (note 11, cas q3).
-4. Quelle politique pour `invs` : absence, 4.0.3, ou valeur choisie selon le profil ?
+4. ~~Quelle politique pour `invs` ?~~ Aucun `invs` proposé : l'Installer 4.0 donne les mêmes résultats que la 4.0.3 sur toute la matrice, seules les dates des fichiers installés diffèrent (note 24).
 5. ~~Le framework 766 suffit-il à empêcher toute rétrogradation en installation personnalisée ?~~ Non : un sous-paquet visible ou un atome partagé mène encore à l'atome, et seul `leaveAloneIfNewer` le protège alors, par un dialogue dont une réponse rétrograde (note 11). Il faut les deux, et les règles de profil du [§ 3](#3-contrat-de-protection).
-6. L'Installer 4.0.3 sur un Plus de 1 ou 2 Mo ?
-7. Le dossier « Installer Temp » reste-t-il sous System 6.0.7 quand l'Installer est lancé depuis le vrai Finder ?
-8. Une préférence `inpr` peut-elle faire proposer la bonne destination quand l'Installer propose le disque de démarrage : sous System 7, et sous System 6.0.8 lancé depuis le Finder (note 16) ? Selon le guide, l'`inpr` 300 peut désigner une fonction d'initialisation qui recommande le disque cible ; sans elle, l'Installer préfère le disque de démarrage (note 20).
+6. ~~L'Installer 4.0.3 sur un Plus de 1 ou 2 Mo ?~~ Il installe, en System 6.0.8, même le script P2 de 24,9 Ko ; essayé sous Snow, avec l'option `--ram` de `snow-runner` (note 24).
+7. ~~Le dossier « Installer Temp » reste-t-il sous System 6.0.7 quand l'Installer est lancé depuis le vrai Finder ?~~ Non : relu après l'extinction, la cible n'en a pas ; le constat de la note 11 venait du banc (note 24).
+8. ~~Comment faire installer au bon endroit ?~~ L'Installer propose le disque de démarrage, attendu pour le kit de Mamba. Le script laisse de côté, avec un message, tout paquet qui installe dans le System Folder d'un disque qui n'a pas de System ; pas de clé `destination`, par décision de l'utilisateur (note 24). Une `inpr` 300 et sa fonction d'initialisation pourraient recommander un autre disque, si un kit le demande un jour.
 9. ~~Comment exiger `min-system` ?~~ Par `checkFileVersion` sur le System de la cible (`special-macs:System`) et `reportVolError`, qui grise « Installer » ; une cible sans System reste acceptée (note 23).
 10. ~~Que fait « Installer Cleanup » (type `INIT`, creator `kajr`) que l'Installer laisse avec « Installer Temp » dans le System actif ?~~ Il retire « Installer Temp », puis lui-même, au démarrage qui suit l'installation, de 6.0.8 à Mac OS 8.1 ; la note 18 ne le voyait pas, faute de démonter le disque avant de le relire (note 19).
 
@@ -461,3 +461,5 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 1er novembre 2026 | Fiche d'un paquet (note 22) : clé `packages[].about`, § 7.1 et § 7.3 complétés, case ajoutée à A4. |
 | 1er novembre 2026 | System minimal (note 23) : question 9 close, `min-system` vérifié ; `insz` non écrit ; case ajoutée à A4. |
 | 1er novembre 2026 | A8 : versionnement du schéma des kits ajouté. |
+| 1er novembre 2026 | Questions 1, 4, 6 et 7 closes, question 8 étudiée (note 24) ; deux cases d'A1 et d'A2 cochées ; risque mémoire révisé. |
+| 1er novembre 2026 | Question 8 close : System Folder exigé par paquet, sans clé (note 24). |

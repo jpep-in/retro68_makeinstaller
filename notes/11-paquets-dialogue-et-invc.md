@@ -161,3 +161,4 @@ Le ménage se fait donc quand l'Installer quitte. Sous 6.0.7, il n'a pas eu lieu
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
 | 1er novembre 2026 | Les images de System 6.0.7 et 7.0.1 de la matrice de Mamba étaient dites françaises : leur System porte le code de région 0 (États-Unis) dans sa ressource `vers` 1, et le Finder de 7.0.1 a des menus anglais ([note 19](19-dossiers-speciaux-et-system-7.md)). Seul l'Installer est français. La langue du Finder de 6.0.7 n'a pas été relue. |
+| 1er novembre 2026 | « Installer Temp » sous 6.0.7 : rejoué depuis le vrai Finder et relu après l'extinction, il ne reste pas ; le constat venait du banc ([note 24](24-questions-ouvertes.md)). |
