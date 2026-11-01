@@ -1,6 +1,6 @@
 # Plan de développement de MakeInstaller
 
-Plan en vigueur, révisé le 1er novembre 2026 après les essais des notes 09 à 18. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
+Plan en vigueur, révisé le 1er novembre 2026 après les essais des notes 09 à 19. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
 
 ## 1. Objet et périmètre
 
@@ -59,7 +59,7 @@ Hors périmètre : polices (`inff`), boot blocks (`inbb`), action atoms (`inaa`)
 | **Paquet** (`inpk`) | Unité proposée à l'utilisateur : nom, taille, commentaire, liste de parties (sous-paquets et atomes). |
 | **Atome** | Action élémentaire, invisible de l'utilisateur : fichier (`infa`), ressource (`inra`), famille de polices (`inff`), action (`inaa`), audit (`inat`), boot blocks (`inbb`). |
 | **Spécification de fichier** (`infs`) | Type, creator, date et chemin d'un fichier source ou cible. Une source commence par le nom du disque ; une cible est relative au disque cible ou à un dossier spécial. |
-| **Dossier spécial** | `special-macs` (System Folder), `special-extn`, `special-ctrl`, `special-pref`, `special-amnu`, `special-strt`, `special-prnt`, `special-font`. Sans ressource `fld#`, l'Installer les ramène tous au System Folder. |
+| **Dossier spécial** | `special-macs` (System Folder), `special-extn`, `special-ctrl`, `special-pref`, `special-amnu`, `special-strt`, `special-prnt`, `special-font`. L'Installer 4.0.3 les trouve dans le System de la cible, sous les noms de sa ressource `fld#`, et les crée au besoin ; il les ramène tous au System Folder quand la cible porte System 6 ([note 19](notes/19-dossiers-speciaux-et-system-7.md)). |
 | **Règle** (`inrl`) | Suite de clauses évaluées dans l'ordre ; la première fausse arrête la règle. Clauses `check…` (Gestalt, mémoire, fichier, ressource, version, volume), `add…` (paquets, texte, assertions), `report…`. |
 | **Rule framework** (`infr`) | Ordre d'évaluation des règles, en ensembles `pickFirst` (s'arrête à la première règle vraie) ou `pickAll`. |
 | **Assertion** | Fait nommé posé par une règle (`addAssertion`) et testé par d'autres (`checkAnyAssertion`…). |
@@ -139,7 +139,7 @@ Le profil de compatibilité 3.4 ne peut donc pas tenir ce contrat en installatio
 | Sujet | Décision | Statut |
 | --- | --- | --- |
 | Format du profil principal | 4.x, `infa` format 1 avec `useVersProcToCompare`, frameworks 765/766 | pris ([note 10](notes/10-format-4-et-comparaison-par-version.md)) |
-| Moteur | Installer 4.0.3, fourni par l'utilisateur | pris : essayé sur Plus en System 6.0.7 et 6.0.8, sur SE/30 en System 6.0.8 et 7.0.1 ([note 11](notes/11-paquets-dialogue-et-invc.md)) |
+| Moteur | Installer 4.0.3, fourni par l'utilisateur | pris : essayé sur Plus en System 6.0.7 et 6.0.8, sur SE/30 en System 6.0.8, 7.0.1 et 7.5.3, sur Quadra 800 (QEMU) en Mac OS 8.1 ([note 11](notes/11-paquets-dialogue-et-invc.md), [note 19](notes/19-dossiers-speciaux-et-system-7.md)) |
 | Dates des `infs` sources | date réelle du fichier, valeur HFS brute identique dans l'en-tête généré et sur le volume ; normalisation en secondes paires (recommandation historique pour certains serveurs, PT520) seulement en option, appliquée alors aux deux | pris |
 | Description d'un kit | YAML validé par un JSON Schema ([schema/macinstaller.schema.json](schema/macinstaller.schema.json)) : le même schéma donne la complétion dans l'éditeur et la validation dans InstallerScript ; le `.r` est produit par l'outil, plus écrit à la main | pris le 31 octobre 2026, après essai dans CLion |
 | Dépendances | toolchain Retro68 installée : `Rez`, `libhfs.a`, `hfs.h`, fichier de toolchain ; aucune modification de Retro68 ; yaml-cpp pour lire les kits et valijson pour les valider, par Homebrew ([note 14](notes/14-kit-yaml-et-schema.md)) | pris |
@@ -350,7 +350,8 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 - [x] Paquet parent contenant un composant ancien et un composant récent ; atome partagé par deux paquets ; suppressions associées ; dialogue « Newer, Older or Cancel » déclenché et ses trois réponses ([note 11](notes/11-paquets-dialogue-et-invc.md))
 - [x] `invc` qui échoue : version maximale renvoyée, cible conservée, paquet retiré par la règle ; `invc` et fonction de règle liés par Retro68 ([note 11](notes/11-paquets-dialogue-et-invc.md))
 - [x] Réinstallation, cible sans System, `infs` en cible, System 6.0.7 et 6.0.8 sur Plus, 6.0.8 et 7.0.1 sur SE/30 ([note 11](notes/11-paquets-dialogue-et-invc.md))
-- [ ] System 7.1 (image à fournir) ; reste d'« Installer Temp » sous 6.0.7 vérifié depuis le vrai Finder. Le redémarrage (`forceRestart`, cible = System actif) est fait en A7 ([note 18](notes/18-ressources-du-system.md)).
+- [x] System 7.0.1 complet, 7.5.3 et Mac OS 8.1 sur un banc allégé, dossiers spéciaux, redémarrage après une installation dans le System actif ([note 18](notes/18-ressources-du-system.md), [note 19](notes/19-dossiers-speciaux-et-system-7.md)) ; System 7.1 écarté par l'utilisateur.
+- [ ] Reste d'« Installer Temp » sous 6.0.7 vérifié depuis le vrai Finder.
 - Sortie : résultats conformes au contrat A0, ou contrat révisé. Contrat révisé le 31 octobre 2026 ([§ 3](#3-contrat-de-protection)).
 
 ### A3 · Couche fichier
@@ -397,7 +398,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 | Différences entre moteurs (dates après remplacement, recherche des sources) | cible dans un état différent selon le moteur | un moteur de référence par profil ; essais comparés |
 | Installer 4.0.3 avec peu de mémoire | refus ou lenteur | 6.0.7 essayé sur un Plus de 4 Mo (note 11) ; mesures sur 1 et 2 Mo à faire |
 | `invc` en 68000 mal écrit | version fausse, ressource remplacée à tort | code minimal sans globale ni littéral, désassemblé, testé sous Snow sur 68000 et 68030 (note 11) |
-| Fichiers remplacés laissés dans « Installer Temp » si l'Installer ne quitte pas normalement, ou après une installation dans le System actif | anciens fichiers et dossier « Dossier Système » sur la cible ; sous System 6.0.8, l'ancien System reste dans « Installer Temp » après le redémarrage, avec « Installer Cleanup » (note 18) | à vérifier depuis le vrai Finder, sous System 7 et sur matériel ; le signaler dans la documentation du kit |
+| Fichiers remplacés laissés dans « Installer Temp » si l'Installer ne quitte pas normalement, ou après une installation dans le System actif | anciens fichiers et dossier « Dossier Système » sur la cible ; après une installation dans le System actif, « Installer Cleanup » les retire au redémarrage, de 6.0.8 à Mac OS 8.1 (note 19) | à vérifier après une sortie anormale et sur matériel ; le signaler dans la documentation du kit |
 | Place libre sur le disque de démarrage | une installation dans le System actif demande la place d'un System entier (599 Ko pour 575 Ko, note 18), et l'Installer refuse sans elle | le dire dans la documentation du kit ; installer sur une cible inactive quand c'est possible |
 | Destination par défaut : le disque de démarrage, sous System 7 et sous System 6.0.8 lancé depuis le Finder | installation sur le mauvais disque, ou refus si la source y est | contrôle de conflit de l'Installer (note 11) ; préférence `inpr` à étudier ; le dire dans la documentation du kit |
 | Noms localisés des fichiers installés | composant non reconnu, doublon | règles par nom localisé, comme NSI |
@@ -417,7 +418,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 7. Le dossier « Installer Temp » reste-t-il sous System 6.0.7 quand l'Installer est lancé depuis le vrai Finder ?
 8. Une préférence `inpr` peut-elle faire proposer la bonne destination quand l'Installer propose le disque de démarrage : sous System 7, et sous System 6.0.8 lancé depuis le Finder (note 16) ?
 9. Comment exiger `min-system` : `checkFileVersion` sur le System de la cible (`special-macs:System`), ou `checkGestalt` `'sysv'` du System actif ? Le kit le décrit déjà ; le script ne le vérifie pas encore.
-10. Que fait « Installer Cleanup » (type `INIT`, creator `kajr`) que l'Installer laisse avec « Installer Temp » dans le System actif, et à quelle condition fait-il le ménage ? Sous System 6.0.8, deux démarrages ne l'ont pas fait (note 18).
+10. ~~Que fait « Installer Cleanup » (type `INIT`, creator `kajr`) que l'Installer laisse avec « Installer Temp » dans le System actif ?~~ Il retire « Installer Temp », puis lui-même, au démarrage qui suit l'installation, de 6.0.8 à Mac OS 8.1 ; la note 18 ne le voyait pas, faute de démonter le disque avant de le relire (note 19).
 
 ## 14. Sources
 
@@ -449,3 +450,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 31 octobre 2026 | A5 faite (note 16) : MakeInstaller écrit, relit et publie le disque de distribution, `.dsk` ou `.hda` ; installation depuis le vrai Finder sous Snow ; § 8 réécrit ; question 1 en partie close ; destination par défaut sous System 6.0.8. |
 | 1er novembre 2026 | A6 faite (note 17) : `add_installer()`, option `--sources` et fichier de dépendances des outils, exemple `examples/hello` installé et lancé sous Snow ; § 1.1 et § 9 réécrits ; installation dans la toolchain ajoutée à A8. |
 | 1er novembre 2026 | A7, première partie (note 18) : profil P2 écrit et essayé sous Snow ; contrat des ressources du System tranché par l'utilisateur, ressources possédées gardées ; § 3, § 6.2 et § 7 complétés ; deux risques et la question 10 ajoutés. |
+| 1er novembre 2026 | System 7 (note 19) : dossiers spéciaux trouvés et nommés par l'Installer d'après le System de la cible ; essais de A0 à A7 repassés sous 7.0.1, banc allégé sous 7.5.3 et Mac OS 8.1 ; System 7.1 écarté ; question 10 close, risque « Installer Temp » révisé, glossaire corrigé. |

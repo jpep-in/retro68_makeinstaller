@@ -25,6 +25,8 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | [prototypes/install-test/version-functions.c](prototypes/install-test/version-functions.c) | « Installer 4.0.3 Technical Guide » (interfaces des fonctions de version et de règle) ; exemples « File Compare by Procedure » et « Install PowerMac » du SDK, lus seulement | convention d'appel C, disposition du bloc de paramètres d'une fonction de règle, redéclarée sous des noms propres ; aucune ligne des en-têtes ni des exemples | GPL-3.0-or-later |
 | [prototypes/install-test/snow-install.sh](prototypes/install-test/snow-install.sh), [run-cases.sh](prototypes/install-test/run-cases.sh), [readtarget.py](prototypes/install-test/readtarget.py) | options de `snow-runner` ; Inside Macintosh (carte du fork de ressources) | — | GPL-3.0-or-later |
 | [prototypes/install-test/mkkit-p2.py](prototypes/install-test/mkkit-p2.py) | Inside Macintosh I-109 (IDs des ressources possédées) ; carte du fork de ressources ; positions de version observées dans les ressources d'AppleTalk 58 et de Dayna ([note 18](notes/18-ressources-du-system.md)) | ressources de test écrites pour le projet ; le System et le Finder des cibles sont copiés de l'image de l'utilisateur à chaque construction, jamais stockés | GPL-3.0-or-later |
+| [prototypes/install-test/mkkit-folders.py](prototypes/install-test/mkkit-folders.py) | « Installer 4.0.3 Technical Guide » (dossiers spéciaux, ordre de recherche des `fld#`) ; disposition de la ressource `fld#` observée dans les System de l'utilisateur ([note 19](notes/19-dossiers-speciaux-et-system-7.md)) | fichiers de test écrits pour le projet ; le System et le Finder des cibles sont copiés de l'image de l'utilisateur à chaque construction, jamais stockés | GPL-3.0-or-later |
+| [prototypes/install-test/finder-install.sh](prototypes/install-test/finder-install.sh), [qemu-q800.py](prototypes/install-test/qemu-q800.py) | options de `snow-runner` ; protocole QMP et machine `q800` de QEMU | positions des boutons et des menus relevées sur les captures des essais | GPL-3.0-or-later |
 
 ## Outils
 
@@ -73,3 +75,4 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | 31 octobre 2026 | MakeInstaller, liste partagée des sources et leur test (A5). |
 | 1er novembre 2026 | Fonction CMake, exemple `hello` et leur test (A6). |
 | 1er novembre 2026 | Profil P2 : fonctions 68000, ressources du kit, types `inra`, `invc` et `inrf`, constructeur des cas sous Snow (A7, première partie). |
+| 1er novembre 2026 | Essais sous System 7 et Mac OS 8.1 : constructeur des cas de dossiers spéciaux, lanceur depuis le Finder de System 7, pilote de QEMU `q800` (note 19). |

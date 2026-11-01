@@ -27,7 +27,7 @@ Tous les fichiers d'un même disque doivent se trouver ensemble. Le disque de l'
 
 ## Fichiers cibles et dossiers spéciaux
 
-Le chemin cible est relatif au disque cible : `:fichier` pour la racine, `special-macs:…` pour le dossier système. Dossiers spéciaux définis : `macs` (System Folder), `prnt`, `strt`, `amnu`, `extn`, `pref`, `ctrl`, `font` (7.1). L'Installer crée les dossiers manquants. En l'absence de ressource `fld#` dans le script, il ramène tous les dossiers spéciaux au System Folder, ce qui convient à System 6.
+Le chemin cible est relatif au disque cible : `:fichier` pour la racine, `special-macs:…` pour le dossier système. Dossiers spéciaux définis : `macs` (System Folder), `prnt`, `strt`, `amnu`, `extn`, `pref`, `ctrl`, `font` (7.1). L'Installer crée les dossiers manquants. Selon le guide de l'Installer 3.4, en l'absence de ressource `fld#` dans le script, il ramène tous les dossiers spéciaux au System Folder, ce qui convient à System 6. L'Installer 4.0.3 prend les noms dans le System de la cible, et ne ramène au System Folder que pour une cible antérieure à System 7 ([note 19](19-dossiers-speciaux-et-system-7.md)).
 
 ## Présence, absence et versions
 
@@ -48,3 +48,4 @@ Le chemin cible est relatif au disque cible : `:fichier` pour la racine, `specia
 | --- | --- |
 | 30 octobre 2026 | Rédaction. |
 | 31 octobre 2026 | Date des `infs` : 0 supprime la protection ; critère de `leaveAloneIfNewer` établi ; nom du disque source ; noms localisés. |
+| 1er novembre 2026 | Dossiers spéciaux : la règle sans `fld#` est celle de l'Installer 3.4 ; renvoi vers la note 19 pour l'Installer 4.0.3. |

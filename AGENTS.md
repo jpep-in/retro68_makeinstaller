@@ -10,7 +10,7 @@ Ne jamais remplacer un composant plus récent ni perdre une donnée de l'utilisa
 
 - Tout résultat porte son degré de certitude : constaté dans les sources, proposé, compilé, exécuté sur l'hôte, exécuté en émulation, validé sur matériel. Ce qui n'a pas été exécuté est dit.
 - Un essai significatif est consigné dans une note de [notes](notes/) : commande exacte, code de sortie, machine, System, mémoire, attendu, observé, limites, tableau des révisions.
-- Sous Snow, la cible ne se relit qu'après la sortie de l'Installer : avant, ses écritures peuvent rester dans le cache du volume.
+- Sous émulation, une cible ne se relit qu'après son démontage (« Put Away ») ou l'extinction du Macintosh : avant, ses dernières écritures peuvent rester dans le cache du volume. Sous System 7, la sortie de l'Installer ne suffit pas ; après un redémarrage, le ménage d'« Installer Cleanup » non plus ([note 19](notes/19-dossiers-speciaux-et-system-7.md)).
 - Une case de la roadmap n'est cochée qu'avec un lien vers sa preuve. Le code et sa documentation changent ensemble.
 
 ## Code
@@ -47,4 +47,4 @@ Code, identifiants, commentaires, scripts et messages des programmes en anglais.
 - Script produit par InstallerScript et contrôle des types Rez : [note 15](notes/15-generation-du-script.md).
 - Disque de distribution : [note 16](notes/16-disque-de-distribution.md). Fonction `add_installer()` et exemple Retro68 : [cmake](cmake/add_installer.cmake), [examples/hello](examples/hello/), [note 17](notes/17-add-installer-et-exemple.md).
 - Ressources du System (profil P2), fonctions 68000 et matrice sous Snow : [functions](functions/), [note 18](notes/18-ressources-du-system.md).
-- Banc d'installation sous Snow : [prototypes/install-test](prototypes/install-test/), méthode dans les notes 09 à 12 et 18.
+- Banc d'installation sous Snow, et sous QEMU `q800` pour Mac OS 8 : [prototypes/install-test](prototypes/install-test/), méthode dans les notes 09 à 12, 18 et 19.

@@ -88,8 +88,8 @@ std::string identifier(const std::string& macRoman, std::set<std::string>& taken
 
 // Target paths start with ":" for the root of the target disk, or with
 // "special-" and the Folder Manager type of a folder of the System Folder.
-// The Installer finds that folder in the user's language, and uses the
-// System Folder itself before System 7.
+// The Installer finds that folder under the name the target's System gives
+// it (its 'fld#'), and uses the System Folder itself when that System is 6.
 std::string targetPath(const KitFile& f)
 {
     static const std::map<std::string, std::string> prefixes = {

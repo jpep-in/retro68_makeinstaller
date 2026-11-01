@@ -196,6 +196,8 @@ La cible est le disque de démarrage « System 6.0.8 », que l'Installer propose
 
 Après le redémarrage, le dossier système porte un dossier « Installer Temp », qui contient l'ancien System, et un fichier « Installer Cleanup » de type `INIT` et de creator `kajr`. Un second démarrage de la même copie, 90 secondes jusqu'au Finder, les laisse en place.
 
+Révisé : ces essais arrêtaient l'émulateur sans démonter le disque. Rejoué avec « Shut Down » après le redémarrage, le cas ne laisse ni « Installer Temp » ni « Installer Cleanup » : le ménage fait au démarrage restait dans le cache du volume ([note 19](19-dossiers-speciaux-et-system-7.md)).
+
 ![Disque de démarrage : il faut la place d'un System entier.](captures/18-demarrage-place.png)
 
 *Disque de démarrage : il faut la place d'un System entier.*
@@ -212,14 +214,14 @@ Après le redémarrage, le dossier système porte un dossier « Installer Temp �
 - **Exécuté en émulation.** La suppression par nom, suivie de la copie de la ressource de même nom, est acceptée par l'Installer 4.0.3 ; la ressource supprimée emporte celles qu'elle possède.
 - **Exécuté en émulation.** L'Installer 4.0.3 juge un script endommagé quand un `inra` demande, par `nameMustMatch`, une ressource sans nom.
 - **Exécuté en émulation.** Sans System, ou sans Finder à côté du System, `tgtRequired` arrête l'installation par une alerte, avant toute écriture ; sur un disque trop plein aussi.
-- **Exécuté en émulation.** Pour changer le System actif, l'Installer demande la place d'un System entier (599 Ko pour un System de 575 Ko), redémarre le Macintosh, et laisse sous System 6.0.8 l'ancien System dans « Installer Temp », avec « Installer Cleanup », même après un second démarrage.
+- **Exécuté en émulation.** Pour changer le System actif, l'Installer demande la place d'un System entier (599 Ko pour un System de 575 Ko) et redémarre le Macintosh ; « Installer Cleanup » retire ensuite « Installer Temp » au démarrage (révisé par la [note 19](19-dossiers-speciaux-et-system-7.md)).
 
 ## Limites
 
-- Plus et System 6.0.8 seulement : ni System 7, où le System est de type `zsys` et le nettoyage d'« Installer Temp » peut différer, ni SE/30, ni matériel.
+- Plus et System 6.0.8 seulement : ni System 7, où le System est de type `zsys` et le nettoyage d'« Installer Temp » peut différer, ni SE/30, ni matériel. System 7.0.1, 7.5.3 et Mac OS 8.1 sont essayés dans la [note 19](19-dossiers-speciaux-et-system-7.md).
 - Ressources de test seulement : aucun composant réel, ni le driver de Dayna ni AppleTalk ; c'est la partie suivante d'A7, avec le manifeste du kit de Mamba.
 - Non essayés : un paquet dont une ressource remplacée par nom est plus récente et un autre composant plus ancien (le paquet est laissé de côté, sans message) ; l'installation personnalisée des cas unreadable et taken ; un System présent mais illisible pour `checkResource` ; une ressource protégée (`resProtected`).
-- Le contenu d'« Installer Temp » n'a été relu qu'au premier niveau ; le rôle d'« Installer Cleanup » n'est pas établi.
+- Le contenu d'« Installer Temp » n'a été relu qu'au premier niveau.
 - Chaque cas a tourné une fois, avec des clics à instants fixes ; chaque résultat a été vérifié par la relecture de la cible après la sortie de l'Installer.
 
 ## Révisions
@@ -227,3 +229,4 @@ Après le redémarrage, le dossier système porte un dossier « Installer Temp �
 | Date | Révision |
 | --- | --- |
 | 1er novembre 2026 | Rédaction. |
+| 1er novembre 2026 | « Installer Temp » et « Installer Cleanup » restaient par un défaut du banc, qui ne démontait pas le disque : correction et renvoi vers la note 19. |

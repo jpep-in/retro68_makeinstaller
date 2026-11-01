@@ -1,6 +1,6 @@
 # 11 · Paquets parents, atomes partagés, dialogue de version et `invc`
 
-Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (volume « System 6.0.8 ») pour la plupart des essais ; System 6.0.7 français sur Plus, System 6.0.8 et 7.0.1 français sur SE/30 pour quelques-uns ; Installer 4.0.3 français (System 7.5) du corpus ; Retro68 GCC 12.2.0 pour le code 68000. Statut : exécuté sur l'hôte et en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A2 de [PLAN.md](../PLAN.md).
+Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (volume « System 6.0.8 ») pour la plupart des essais ; System 6.0.7 sur Plus, System 6.0.8 et 7.0.1 sur SE/30 pour quelques-uns ; Installer 4.0.3 français (System 7.5) du corpus ; Retro68 GCC 12.2.0 pour le code 68000. Statut : exécuté sur l'hôte et en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A2 de [PLAN.md](../PLAN.md).
 
 ## Objet
 
@@ -31,7 +31,7 @@ KIT_WORK=<dossier> MKKIT=mkkit-a2.py READ="Alpha Beta Obsolete" bash prototypes/
     "<Installer 4.0.3.bin>" e "p parent"
 ```
 
-`SYSTEM` (image partitionnée), `MODEL=SE30` et `CLICKS` choisissent le System, la machine et les clics. Images : System 6.0.7 et 7.0.1 français de la matrice de Mamba (volume « Macintosh HD », d'où `SRC_VOLUME="Macintosh HD"` à la construction du cas) ; SE/30 avec la mémoire par défaut de Snow, ROM `97221136` et ROM vidéo de la matrice de Mamba.
+`SYSTEM` (image partitionnée), `MODEL=SE30` et `CLICKS` choisissent le System, la machine et les clics. Images : System 6.0.7 et 7.0.1 de la matrice de Mamba (volume « Macintosh HD », d'où `SRC_VOLUME="Macintosh HD"` à la construction du cas) ; SE/30 avec la mémoire par défaut de Snow, ROM `97221136` et ROM vidéo de la matrice de Mamba.
 
 ## Résultats
 
@@ -111,10 +111,10 @@ Ces essais passent par le lanceur propre au projet ([snow-install.sh](../prototy
 | --- | --- | --- |
 | Réinstallation (cible : disque laissé par la première installation standard) | Plus, 6.0.8 | réussie sans alerte ; Alpha 3.0 conservé, Beta 2.0 en place (à version égale, l'atome le remplace par un fichier identique, note 10, cas v4), l'atome de suppression d'un Obsolete déjà absent ne provoque aucune erreur |
 | Installation standard | SE/30, 6.0.8 | identique au Plus |
-| Installation standard | Plus, 6.0.7 français | même résultat sur Alpha, Beta et Obsolete ; mais l'Installer a laissé sur la cible un dossier « Installer Temp », dans un « Dossier Système » qu'il a créé, avec l'ancien Beta et Obsolete (voir plus bas) |
-| Installation standard | SE/30, 7.0.1 français | l'Installer propose le disque de démarrage « Macintosh HD » comme destination, et non « Cible » ; « Installer » donne une alerte : le fichier source « Alpha » de ce disque serait écrasé, l'installation ne peut se poursuivre (capture ci-dessous). Rien n'est écrit. |
-| Installation standard, « Lecteur » pour choisir « Cible » | SE/30, 7.0.1 français | identique au Plus en 6.0.8 ; aucun « Installer Temp » restant |
-| Cas i1 et i3 (`invc`), « Lecteur » | SE/30, 7.0.1 français | i1 remplacé, i3 conservé, Notes installé : comme sur le Plus |
+| Installation standard | Plus, 6.0.7 | même résultat sur Alpha, Beta et Obsolete ; mais l'Installer a laissé sur la cible un dossier « Installer Temp », dans un « Dossier Système » qu'il a créé, avec l'ancien Beta et Obsolete (voir plus bas) |
+| Installation standard | SE/30, 7.0.1 | l'Installer propose le disque de démarrage « Macintosh HD » comme destination, et non « Cible » ; « Installer » donne une alerte : le fichier source « Alpha » de ce disque serait écrasé, l'installation ne peut se poursuivre (capture ci-dessous). Rien n'est écrit. |
+| Installation standard, « Lecteur » pour choisir « Cible » | SE/30, 7.0.1 | identique au Plus en 6.0.8 ; aucun « Installer Temp » restant |
+| Cas i1 et i3 (`invc`), « Lecteur » | SE/30, 7.0.1 | i1 remplacé, i3 conservé, Notes installé : comme sur le Plus |
 
 ![System 7.0.1 : alerte de conflit, le fichier source serait écrasé.](captures/11-conflit-disque-source.png)
 
@@ -160,3 +160,4 @@ Le ménage se fait donc quand l'Installer quitte. Sous 6.0.7, il n'a pas eu lieu
 | Date | Révision |
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
+| 1er novembre 2026 | Les images de System 6.0.7 et 7.0.1 de la matrice de Mamba étaient dites françaises : leur System porte le code de région 0 (États-Unis) dans sa ressource `vers` 1, et le Finder de 7.0.1 a des menus anglais ([note 19](19-dossiers-speciaux-et-system-7.md)). Seul l'Installer est français. La langue du Finder de 6.0.7 n'a pas été relue. |

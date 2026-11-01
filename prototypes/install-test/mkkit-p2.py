@@ -30,6 +30,11 @@ target holds:
   full        none of them, on a disk with 10 KB free: enough for the
               Finder's Desktop file, not for 'MIhd' 131
 
+The System Folder of the targets holds the System and the Finder of
+TARGET_SYSTEM (an image, System 6.0.8 by default), read from its blessed
+folder TARGET_SYSTEM_FOLDER ("System Folder" by default); the target is 2 MB,
+or 2 MB more than those two files when they need it.
+
 'read' prints the root and the System Folder of IMAGE, then the test
 resources of its System file: ID, name, attributes, size, version.
 """
@@ -40,6 +45,8 @@ P = os.path.dirname(os.path.dirname(HERE))
 T = "/Users/john/git-repositories/Retro68-build/toolchain/bin/"
 MAMBA = "/Users/john/git-repositories/mamba"
 TEMPLATE = "/Applications/Mini vMac/boot608.hda"  # System 6.0.8, and the driver of partitioned disks
+TARGET_SYSTEM = os.environ.get("TARGET_SYSTEM", TEMPLATE)
+TARGET_SYSTEM_FOLDER = os.environ.get("TARGET_SYSTEM_FOLDER", "System Folder")
 
 spec = importlib.util.spec_from_file_location("mb", f"{P}/prototypes/macbinary.py")
 mb = importlib.util.module_from_spec(spec)
@@ -151,15 +158,17 @@ def build_kit(build, installer, out):
 
 
 def system_with(work, resources):
-    """The System file of the template, in MacBinary, with RESOURCES (Rez
-    source) added; Rez keeps the resources but not the Finder flags and
-    dates, which come back from the original. Read from a copy of the
-    template, which hfsutils could otherwise write to."""
-    with open(TEMPLATE, "rb") as src, open(f"{work}/template.hda", "wb") as dst:
+    """The System file of TARGET_SYSTEM, in MacBinary, with RESOURCES (Rez
+    source) added; Rez keeps the resources but not the type ('ZSYS' before
+    System 7, 'zsys' after), Finder flags and dates, which come back from the
+    original. Read from a copy of the image, which hfsutils could otherwise
+    write to."""
+    with open(TARGET_SYSTEM, "rb") as src, open(f"{work}/template.hda", "wb") as dst:
         dst.write(src.read())
     hfs(work, "hmount", f"{work}/template.hda")
-    hfs(work, "hcopy", "-m", ":System Folder:System", f"{work}/System.bin")
-    hfs(work, "hcopy", "-m", ":System Folder:Finder", f"{work}/Finder.bin")
+    path = b":" + TARGET_SYSTEM_FOLDER.encode("mac_roman") + b":"  # hfsutils takes MacRoman names
+    hfs(work, "hcopy", "-m", path + b"System", f"{work}/System.bin")
+    hfs(work, "hcopy", "-m", path + b"Finder", f"{work}/Finder.bin")
     hfs(work, "humount")
     if resources:
         original = open(f"{work}/System.bin", "rb").read()
@@ -167,7 +176,7 @@ def system_with(work, resources):
             f.write(resources)
         run(T + "Rez", f"{work}/add.r", "-a", "-o", f"{work}/System.bin", "-t", "ZSYS", "-c", "MACS")
         raw = bytearray(open(f"{work}/System.bin", "rb").read())
-        raw[73], raw[101], raw[91:99] = original[73], original[101], original[91:99]
+        raw[65:74], raw[101], raw[91:99] = original[65:74], original[101], original[91:99]
         struct.pack_into(">H", raw, 124, mb.crc_ccitt(raw[:124]))
         open(f"{work}/System.bin", "wb").write(raw)
     return f"{work}/System.bin"
@@ -179,12 +188,13 @@ def free_bytes(work):
 
 def build_case(case, out):
     os.makedirs(out, exist_ok=True)
+    system = system_with(out, CASES[case] or "")
+    megabytes = (os.path.getsize(system) + os.path.getsize(f"{out}/Finder.bin")) // (1 << 20) + 2
     vol = f"{out}/cible.vol"
     with open(vol, "wb") as f:
-        f.truncate(2 * 1024 * 1024)
+        f.truncate(max(2, megabytes) << 20)
     hfs(out, "hformat", "-l", "Cible", vol)
     if CASES[case] is not None:
-        system = system_with(out, CASES[case])
         hfs(out, "hmount", vol)
         hfs(out, "hmkdir", ":System Folder")
         hfs(out, "hcopy", "-m", system, ":System Folder:System")
