@@ -36,8 +36,8 @@ Oui : InstallerScript l'écrit. Non : il ne l'écrit pas, et aucune clé du kit 
 | PICT nommée « Color Splash Screen » | version en couleur de l'écran d'accueil, employée à partir de 16 couleurs ou niveaux de gris | oui depuis la note 21 : `splash.color` |
 | `inpr` 300 | préférences : choix d'un disque (« Lecteur ») ou d'un dossier (« Choisir un dossier ») ; changement du disque système ; taille sélectionnée en installation personnalisée ; fonction d'initialisation qui recommande disque cible, dossier et disque système ; installation propre ; volumes AppleShare ; pages d'aide ; nom du dossier proposé | non : l'Installer prend sa propre `inpr` 305 |
 | PICT des pages d'aide | pages du bouton « Aide » : une partie graphique et une partie texte, chacune en noir et blanc et en 8 bits, listées dans l'`inpr` | non : les deux pages de l'Installer |
-| `icmt` | commentaire de paquet, ancien format : date, version, icône et texte, montrés pour l'élément choisi en installation personnalisée | non (le type est dans nos types Rez) |
-| `inpc` | commentaire de paquet, nouveau format : date, version, mémoire requise, icône, et une ressource `TEXT` de description | non |
+| `icmt` | commentaire de paquet, ancien format : date, version, icône et texte, montrés pour l'élément choisi en installation personnalisée | non (le type est dans nos types Rez) ; l'`inpc` le remplace |
+| `inpc` | commentaire de paquet, nouveau format : date, version, mémoire requise, icône, et une ressource `TEXT` de description | oui depuis la [note 22](22-fiche-d-un-paquet.md) : `packages[].about` |
 
 L'`inpr` 305 de l'Installer 4.0.3 français, relue dans le fichier : choix d'un disque, changement du disque système permis, taille sélectionnée montrée, aucune fonction d'initialisation, deux pages d'aide (PICT 301 et 311, 302 et 312), dossier proposé « Applications ».
 
@@ -152,7 +152,7 @@ Proposé, rien n'est décidé :
 | Besoin | Ressources | Clé possible du kit |
 | --- | --- | --- |
 | ~~écran d'accueil~~ | PICT « Splash Screen » et « Color Splash Screen » | fait : `splash` ([note 21](21-ecran-d-accueil.md)) |
-| fiche d'un paquet en installation personnalisée | `inpc` et sa `TEXT`, ou `icmt` | `packages[].about` : texte, version, mémoire requise |
+| ~~fiche d'un paquet en installation personnalisée~~ | `inpc` et sa `TEXT` | fait : `packages[].about` ([note 22](22-fiche-d-un-paquet.md)) |
 | version minimale du System (question 9 de [PLAN.md](../PLAN.md)) | `checkGestalt` sur `sysv` et `reportSysError` pour le System actif, ou `checkFileVersion` sur `special-macs:System` et `reportVolError` pour la cible | `min-system`, déjà dans le schéma |
 | mémoire minimale | `checkMinMemory` et `reportSysError` | `min-memory` |
 | destination recommandée (question 8 de [PLAN.md](../PLAN.md)) | `inpr` 300 et fonction d'initialisation | à étudier |
@@ -174,3 +174,4 @@ Proposé, rien n'est décidé :
 | --- | --- |
 | 1er novembre 2026 | Rédaction. |
 | 1er novembre 2026 | Écran d'accueil pris en charge (note 21). |
+| 1er novembre 2026 | Fiche d'un paquet prise en charge par l'`inpc` (note 22). |

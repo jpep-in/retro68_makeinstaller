@@ -53,11 +53,23 @@ def installer_script(kit):
 
 payload = source("Payload", "0200 8000")
 notes = source("Notes", None)
+ICON = bytes(range(128)) * 2  # an 'ICN#': icon, then mask
+with open(f"{work}/Icons.r", "w") as f:
+    f.write(f"data 'ICN#' (128) {{ $\"{ICON.hex()}\" }};\ndata 'icl4' (128) {{ $\"{bytes(512).hex()}\" }};\n")
+subprocess.run([rez, f"{work}/Icons.r", "-o", f"{work}/Icons.bin", "-t", "rsrc", "-c", "RSED"], check=True)
 result = installer_script("""\
 name: Test Kit
 packages:
   - name: Payload
     description: Payload 2.0
+    about:
+      text: |
+        Payload 2.0, for the test.
+        Café: a second line.
+      version: 2.0.1
+      date: 2026-11-01
+      memory: 512
+      icon: { source: Icons.bin, id: 128 }
     files:
       - { name: Payload, source: Payload.bin, folder: target-disk }
     remove:
@@ -90,6 +102,15 @@ check(res[("inpk", 1000)]["flags"] == 0xA000 and res[("inpk", 1000)]["size"] == 
       and res[("inpk", 1000)]["parts"] == [{"type": "infa", "id": 1000}, {"type": "infa", "id": 1001}],
       "package Payload holds its copy and its removal")
 check(res[("inpk", 1001)]["flags"] == 0x8000, "restart: the package forces a restart")
+check(res[("inpk", 1000)]["comment"] == 1000 and res[("inpk", 1001)]["comment"] == 0,
+      "only the package with about has a comment")
+check(res[("inpc", 1000)] == {"format": 1, "date": 3876336000, "version": "02018000", "ram": 524288, "icon": 1024,
+                              "text": 1000}, f"package comment: {res[('inpc', 1000)]}")
+raw_res = {(t, i): d for t, i, _, _, d in codec.resources(script)}
+check(raw_res[("TEXT", 1000)] == "Payload 2.0, for the test.\rCafé: a second line.".encode("mac_roman"),
+      "comment text in MacRoman, lines ended by CR, without the last newline")
+check(raw_res[("ICN#", 1024)] == ICON and raw_res[("icl4", 1024)] == bytes(512) and ("ICON", 1024) not in raw_res,
+      "the icon family of the source, at ID 1024")
 
 check([(s["flags"], len(s["rules"])) for s in res[("infr", 765)]["sets"]] == [(0x8000, 12)],
       "framework 765: six rules per copied file")
@@ -114,6 +135,7 @@ for i, clauses in rules.items():
         if "fileSpec" in c:
             check(("intf", c["fileSpec"]) in res, f"rule {i}: file spec {c['fileSpec']} exists")
 
+ABOUT = "files: [{ name: A, source: Payload.bin, folder: target-disk }]\n    "
 for what, kit, message in [
     ("application folder", "files: [{ name: A, source: Payload.bin, folder: application }]", "not supported yet"),
     ("missing source", "files: [{ name: A, source: Absent.bin, folder: target-disk }]", "Absent.bin: not found in"),
@@ -123,6 +145,11 @@ for what, kit, message in [
                                            " { name: a, source: Notes.bin, folder: extensions }]",
      "Notes.bin and Payload.bin would both be"),
     ("empty package", "description: nothing", "installs nothing"),
+    ("day that does not exist", ABOUT + "about: { text: T, date: 2026-02-29 }", "2026-02-29: not a day from 1904 to 2039"),
+    ("version of three digits", ABOUT + "about: { text: T, version: 100.0 }", "version: Failed to match regex"),
+    ("icon absent from its source", ABOUT + "about: { text: T, icon: { source: Icons.bin, id: 129 } }",
+     "Icons.bin holds no 'ICN#', 'icl4', 'icl8' or 'ICON' 129"),
+    ("empty text", ABOUT + "about: { text: \"\" }", "text"),
 ]:
     result = installer_script(f"name: Test Kit\npackages:\n  - name: P\n    {kit}\n")
     check(result.returncode == 3 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
@@ -176,6 +203,9 @@ resource 'infr' (765) { { pickAll, { 1000 } } };
 resource 'infr' (1) { { pickFirst, { 1001 } } };
 resource 'infr' (766) { { pickAll, { 1002 } } };
 """
+COMMENTED = GOOD.replace("dontForceRestart, 0, 10,", "dontForceRestart, 1000, 10,")
+COMMENT = "resource 'inpc' (1000) { format1 { 0, 0, 0, 1024, 1000 } };\n"
+TEXT = "data 'TEXT' (1000) { \"Text\" };\n"
 PARENT = "resource 'inpk' (1001) { showsOnCustom, 0, 10, \"Kit\", { 'inpk', 1000 } };\n"
 SHARED = "resource 'inpk' (1001) { showsOnCustom, 0, 10, \"Other\", { 'infa', 1000 } };\n"
 for what, text, message in [
@@ -187,6 +217,11 @@ for what, text, message in [
     ("missing target", GOOD.replace("0, 1000,\n", "0, 2000,\n"), "its target 'intf' 2000 is missing"),
     ("missing framework", GOOD.replace("resource 'infr' (766)", "resource 'infr' (767)"), "'infr' 766: missing"),
     ("package cycle", GOOD.replace("{ 'infa', 1000 }", "{ 'infa', 1000; 'inpk', 1000 }"), "form a cycle"),
+    ("package comment", COMMENTED + COMMENT + TEXT + "data 'ICN#' (1024) { $\"00\" };\n", None),
+    ("package comment without its text", COMMENTED + COMMENT, "its text 'TEXT' 1000 is missing"),
+    ("package comment without its icon", COMMENTED + COMMENT + TEXT, "no 'ICN#', 'icl4', 'icl8' or 'ICON' 1024"),
+    ("icon below ID 1024", COMMENTED + COMMENT + TEXT + "data 'ICN#' (128) { $\"00\" };\n", "below ID 1024"),
+    ("missing package comment", COMMENTED, "its comment, 'inpc' or 'icmt' 1000, is missing"),
     ("splash screen", GOOD + "data 'PICT' (1025, \"Splash Screen\") { $\"0000\" };\n", None),
     ("other picture", GOOD + "data 'PICT' (1025, \"Logo\") { $\"0000\" };\n", "a PICT other than"),
     ("splash screen of a low ID", GOOD + "data 'PICT' (128, \"Splash Screen\") { $\"0000\" };\n", "ID above 1024"),

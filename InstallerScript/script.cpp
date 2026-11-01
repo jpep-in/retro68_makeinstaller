@@ -390,10 +390,51 @@ private:
         const bool restart = p.restart || std::any_of(resources.begin(), resources.end(), [&](const ResourceTarget& t) {
                                  return t.package == static_cast<std::size_t>(index);
                              });
+        const bool about = !p.about.text.empty();
         resource("inpk", 1000 + index) << "{\n"
-          << "    showsOnCustom" << (restart ? "" : " | dontForceRestart") << ", 0, " << (size.empty() ? "0" : size)
-          << ",\n    " << quoted(p.name) << ", { " << parts << " } };\n";
+          << "    showsOnCustom" << (restart ? "" : " | dontForceRestart") << ", " << (about ? 1000 + index : 0) << ", "
+          << (size.empty() ? "0" : size) << ",\n    " << quoted(p.name) << ", { " << parts << " } };\n";
+        if (about)
+            writeAbout(index);
         return end;
+    }
+
+    // The information window of package INDEX: its 'inpc', the 'TEXT' it
+    // names, and the icon family copied from the kit's source, if any. The
+    // Installer looks for icons of ID 1024 or more.
+    void writeAbout(int index)
+    {
+        const KitAbout& a = kit.packages[index].about;
+        const int id = 1000 + index, icon = a.iconSource.empty() ? 0 : 1024 + index;
+        resource("inpc", id) << "{ format1 { " << hex(a.date) << ", " << hex(a.version) << ", " << a.memory << ", "
+          << icon << ", " << id << " } };\n";
+        out.resources.push_back({code("TEXT"), id});
+        r << "data 'TEXT' (" << id << ") {\n";
+        for (std::size_t line = 0; line < a.text.size(); line += 64)
+            r << "    " << quoted(a.text.substr(line, 64)) << "\n";
+        r << "};\n";
+        if (!icon)
+            return;
+        const std::string path = sourcePath(a.iconSource, a.iconPlace, folders);
+        std::vector<Resource> fork;
+        try {
+            fork = readResources(readMacBinary(readFileBytes(path)).rsrc);
+        } catch (const Error& e) {
+            throw Error(where(a.iconPlace) + a.iconSource + ": " + e.what());
+        }
+        static const char kIconTypes[4][5] = {"ICN#", "icl4", "icl8", "ICON"};
+        bool found = false;
+        for (const Resource& res : fork)
+            for (const auto& type : kIconTypes)
+                if (res.type == code(type) && res.id == a.iconID) {
+                    hexResource(type, icon, "", res.data, std::string("icon, ") + type);
+                    found = true;
+                }
+        if (!found)
+            throw Error(where(a.iconPlace) + a.iconSource + " holds no 'ICN#', 'icl4', 'icl8' or 'ICON' "
+                        + std::to_string(a.iconID));
+        if (std::find(out.sourcePaths.begin(), out.sourcePaths.end(), path) == out.sourcePaths.end())
+            out.sourcePaths.push_back(path);
     }
 
     // Starts a resource, and keeps it for the check that Rez kept them all.

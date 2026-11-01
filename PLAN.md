@@ -217,7 +217,7 @@ retro68_makeinstaller/
 
 ### 7.1 Entrées
 
-- Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal, paquets, fichiers avec leur source MacBinary et leur dossier, suppressions, ressources du System (type, ID, nom, source, place de la version, remplacement par nom). Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne. Un écran d'accueil facultatif, en fichiers PICT ([note 21](notes/21-ecran-d-accueil.md)).
+- Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal, paquets, fichiers avec leur source MacBinary et leur dossier, suppressions, ressources du System (type, ID, nom, source, place de la version, remplacement par nom). Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne. Un écran d'accueil facultatif, en fichiers PICT ([note 21](notes/21-ecran-d-accueil.md)) ; une fiche par paquet, texte, version, date, mémoire et icône ([note 22](notes/22-fiche-d-un-paquet.md)).
 - Les fichiers MacBinary qu'il désigne, lus par la couche commune (note 13). Une source relative est cherchée dans les dossiers que donne `--sources`, dans l'ordre, ou à côté du kit sans cette option ([note 17](notes/17-add-installer-et-exemple.md)).
 - Le `.r` n'est plus écrit à la main : InstallerScript le produit, lisible, pour qu'on puisse le relire ; il inclut `InstallerScriptTypes.r` et commence par les constantes des sources. Le profil de compatibilité 3.4 n'est pas exposé par le kit pour l'instant.
 
@@ -241,7 +241,7 @@ Pour une ressource du System (profil P2), le `.r` donne sa taille, celle des res
 InstallerScript relit le script compilé et ne le publie que s'il passe ces contrôles ; `--check` contrôle un script existant. Les contrôles lisent les octets, indépendamment du générateur ([note 15](notes/15-generation-du-script.md)) :
 
 - chaque ressource que le `.r` déclare est dans le script, une seule fois : Rez garde sans message la dernière de deux ressources de même ID (C2). Le `.r` étant écrit par l'outil, avec des IDs littéraux, la grammaire limitée et le prétraitement prévus pour un `.r` écrit à la main n'ont plus d'objet ;
-- types, formats et clauses hors profil refusés, sauf les deux PICT de l'écran d'accueil ; ressource lue jusqu'à son dernier octet ;
+- types, formats et clauses hors profil refusés, sauf les deux PICT de l'écran d'accueil et les fiches des paquets (`inpc`, `TEXT`, icônes d'ID 1024 ou plus, références résolues) ; ressource lue jusqu'à son dernier octet ;
 - références résolues (cibles et sources des atomes, parties et `icmt` des paquets, fichiers et paquets des règles, règles des frameworks) ; frameworks 1 et 766 présents ; pas de cycle de paquets ;
 - règles de profil 1, 2, 4 et 5 ([§ 3](#3-contrat-de-protection)). La règle 3 ne se lit pas dans les octets : le générateur place chaque suppression dans le paquet où le kit la déclare ;
 - profil P2 : un `inra` qui copie compare la version par `leaveAloneIfNewer` et un `invc` dont le code est l'une des fonctions de version de l'outil, octet pour octet ; chaque `inrf` appelle une copie de `checkResource`, identique hors de son bloc de paramètres, et pose une question connue ; règle 4 : le bloc lit la ressource, la place et la version qu'un `inra` copie et compare ;
@@ -366,6 +366,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 - [x] Traduction en `.r` : IDs, règles du contrat (frameworks 765, standard et 766, garde `checkFileRsrcForkExists`), constantes des sources ; `InstallerScriptTypes.r` pour P1, comme moteur interne ; types identiques aux octets de 5 355 ressources d'Apple, cas du contrat A0 rejoués sous Snow depuis un kit en YAML ([note 15](notes/15-generation-du-script.md))
 - [x] Contrôles du script compilé : ressources gardées par Rez, références, règles du profil lisibles dans les octets ; option `--check` ([note 15](notes/15-generation-du-script.md))
 - [x] Écran d'accueil facultatif, noir et blanc et couleur, essayé de System 6.0.8 à Mac OS 8.1 ([note 21](notes/21-ecran-d-accueil.md))
+- [x] Fiche d'un paquet en installation personnalisée, `inpc`, essayée sur Plus en 6.0.8 et SE/30 en 7.0.1 ([note 22](notes/22-fiche-d-un-paquet.md))
 - Sortie : gabarits identiques aux octets d'Apple ; le kit de A1-4x, décrit en YAML, produit un script qui s'installe sous Snow avec le même résultat. Atteinte le 31 octobre 2026, avec les cas du contrat A0 à la place de ceux de A1-4x, qu'ils remplacent (note 15).
 
 ### A5 · MakeInstaller
@@ -455,3 +456,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 1er novembre 2026 | System 7 (note 19) : dossiers spéciaux trouvés et nommés par l'Installer d'après le System de la cible ; essais de A0 à A7 repassés sous 7.0.1, banc allégé sous 7.5.3 et Mac OS 8.1 ; System 7.1 écarté ; question 10 close, risque « Installer Temp » révisé, glossaire corrigé. |
 | 1er novembre 2026 | Inventaire du format 4 (note 20) : ressources et clauses prises en charge ou non ; pistes ajoutées aux questions 8 et 9. |
 | 1er novembre 2026 | Écran d'accueil (note 21) : clé `splash`, § 7.1 et § 7.3 complétés, case ajoutée à A4. |
+| 1er novembre 2026 | Fiche d'un paquet (note 22) : clé `packages[].about`, § 7.1 et § 7.3 complétés, case ajoutée à A4. |

@@ -16,6 +16,13 @@ packages:
 
   - name: Mamba
     description: SMB volumes in the Finder.
+    about:                          # the info window of Custom Install
+      text: |
+        Mamba mounts SMB shares as Finder volumes.
+      version: 1.0
+      date: 2026-11-01
+      memory: 64                    # KB
+      icon: { source: Mamba.bin, id: 128 }  # the extension's own icon
     restart: true
     files:
       - name: Mamba

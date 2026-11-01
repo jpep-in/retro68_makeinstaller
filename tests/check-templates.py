@@ -18,7 +18,7 @@ spec = importlib.util.spec_from_file_location("codec", f"{ROOT}/prototypes/insta
 codec = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(codec)
 
-TYPES = ("infs", "intf", "infa", "inra", "inpk", "icmt", "inrl", "infr", "invc", "inrf")
+TYPES = ("infs", "intf", "infa", "inra", "inpk", "icmt", "inpc", "inrl", "infr", "invc", "inrf")
 
 
 def string(text):
@@ -118,6 +118,8 @@ def vectors():
                         "parts": [{"type": "infa", "id": 1000}, {"type": "inpk", "id": -5}]}),
         ("inpk", 1001, {"format": 0, "flags": 0, "comment": 128, "size": 0, "name": "Pack", "parts": []}),
         ("icmt", 128, {"date": 2871763200, "version": 0x02008000, "icon": -16455, "text": "Comment"}),
+        ("inpc", 1000, {"format": 1, "date": 0xFFFFFFFF, "version": "02018000", "ram": 524288, "icon": 1024,
+                        "text": -1000}),
         ("inrl", 1000, {"format": 0, "flags": 0, "clauses": clauses}),
         ("inrl", 1001, {"format": 0, "flags": 0xFFFF, "clauses": []}),
         # Not an empty list after a full one of the same name: Retro68's Rez

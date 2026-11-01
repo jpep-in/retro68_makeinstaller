@@ -137,7 +137,7 @@ type 'inrf' {
 type 'inpk' {
     integer = 0;                /* format */
     unsigned hex integer showsOnCustom = 0x8000, removable = 0x4000, dontForceRestart = 0x2000;
-    integer;                    /* 'icmt', 0 for none */
+    integer;                    /* 'inpc' or 'icmt', 0 for none */
     unsigned longint;           /* size */
     EVEN_PSTRING;               /* name */
     integer = $$countof(parts);
@@ -153,6 +153,19 @@ type 'icmt' {
     unsigned hex longint;       /* version, as in 'vers' */
     integer;                    /* icon */
     EVEN_PSTRING;               /* text */
+};
+
+/* Package comment of Installer 4, shown by the info button of Custom Install. */
+type 'inpc' {
+    switch {
+    case format1:
+        key integer = 1;
+        unsigned longint;       /* date, 0 for none */
+        unsigned hex longint;   /* version, as in 'vers', 0 for none */
+        unsigned longint;       /* memory needed, in bytes, 0 for none */
+        integer;                /* icon family ('ICN#', 'icl4', 'icl8', 'ICON'), 1024 or more; 0 for none */
+        integer;                /* 'TEXT' of the comment */
+    };
 };
 
 /* Rule: its clauses run in order and the first false one stops it. */

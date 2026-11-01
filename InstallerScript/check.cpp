@@ -2,14 +2,16 @@
 // The script is parsed into what the checks need: the references of each
 // resource, the flags and versions of file and resource atoms, the clauses
 // of rules, the code of the functions. Only the resource types and clauses
-// of profiles P1 and P2, and the splash screens, are known; anything else is
-// refused as outside the profile.
+// of profiles P1 and P2, the splash screens and the package comments are
+// known; anything else is refused as outside the profile.
 #include "check.h"
 
 #include "error.h"
 #include "functions.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <map>
 #include <set>
 
@@ -26,7 +28,10 @@ constexpr std::uint32_t osType(const char (&text)[5])
 constexpr std::uint32_t kInfs = osType("infs"), kIntf = osType("intf"), kInfa = osType("infa"),
                         kInpk = osType("inpk"), kIcmt = osType("icmt"), kInrl = osType("inrl"),
                         kInfr = osType("infr"), kInra = osType("inra"), kInvc = osType("invc"),
-                        kInrf = osType("inrf"), kInfn = osType("infn"), kPict = osType("PICT");
+                        kInrf = osType("inrf"), kInfn = osType("infn"), kPict = osType("PICT"),
+                        kInpc = osType("inpc"), kText = osType("TEXT");
+// The icon family of a package comment.
+constexpr std::uint32_t kIconTypes[] = {osType("ICN#"), osType("icl4"), osType("icl8"), osType("ICON")};
 
 constexpr std::uint16_t kShowsOnCustom = 0x8000;
 constexpr std::uint16_t kCopy = 0x2000, kUseVersProcToCompare = 0x0080, kLeaveAloneIfNewer = 0x0080;
@@ -149,8 +154,15 @@ struct Function {
     std::int32_t refCon = 0;
 };
 
+// An 'inpc': the icon and 'TEXT' it names.
+struct PackageComment {
+    std::int16_t icon = 0;
+    std::int16_t text = 0;
+};
+
 struct Script {
-    std::set<int> sources, targets, comments;
+    std::set<int> sources, targets, comments, texts, icons;
+    std::map<int, PackageComment> packageComments;
     std::map<int, Atom> atoms;
     std::map<int, ResourceAtom> resourceAtoms;
     std::map<int, Package> packages;
@@ -244,6 +256,18 @@ Package package(Fields& f)
     return p;
 }
 
+PackageComment packageComment(Fields& f)
+{
+    if (f.id() != 1)
+        f.fail("format other than 1");
+    f.skip(12); // date, version, memory
+    PackageComment c;
+    c.icon = f.id();
+    c.text = f.id();
+    f.end();
+    return c;
+}
+
 std::vector<Clause> rule(Fields& f)
 {
     if (f.id() != 0)
@@ -311,7 +335,15 @@ Script parse(const std::vector<Resource>& resources)
             s.targets.insert(r.id);
         else if (r.type == kIcmt)
             s.comments.insert(r.id);
-        else if (r.type == kInfa)
+        else if (r.type == kInpc)
+            s.packageComments[r.id] = packageComment(f);
+        else if (r.type == kText)
+            s.texts.insert(r.id);
+        else if (std::find(std::begin(kIconTypes), std::end(kIconTypes), r.type) != std::end(kIconTypes)) {
+            if (r.id < 1024)
+                f.fail("an icon of a package comment below ID 1024, which the Installer keeps for itself");
+            s.icons.insert(r.id);
+        } else if (r.type == kInfa)
             s.atoms[r.id] = atom(f);
         else if (r.type == kInra)
             s.resourceAtoms[r.id] = resourceAtom(f);
@@ -465,10 +497,18 @@ CheckResult checkScript(const std::vector<Resource>& resources,
             checks[id] = *check;
     }
 
+    for (const auto& [id, c] : s.packageComments) {
+        if (!s.texts.count(c.text))
+            error(name(kInpc, id) + ": its text " + name(kText, c.text) + " is missing");
+        if (c.icon && !s.icons.count(c.icon))
+            error(name(kInpc, id) + ": no 'ICN#', 'icl4', 'icl8' or 'ICON' " + std::to_string(c.icon) + " for its icon");
+    }
+
     std::set<int> subPackages;
     for (const auto& [id, p] : s.packages) {
-        if (p.comment && !s.comments.count(p.comment))
-            error(name(kInpk, id) + ": its comment " + name(kIcmt, p.comment) + " is missing");
+        // Its comment ID names an 'inpc' or an 'icmt' (Installer 4.0.3 Technical Guide).
+        if (p.comment && !s.comments.count(p.comment) && !s.packageComments.count(p.comment))
+            error(name(kInpk, id) + ": its comment, 'inpc' or 'icmt' " + std::to_string(p.comment) + ", is missing");
         for (const auto& [type, part] : p.parts) {
             if ((type == kInfa && s.atoms.count(part)) || (type == kInra && s.resourceAtoms.count(part))
                 || (type == kInpk && s.packages.count(part)))

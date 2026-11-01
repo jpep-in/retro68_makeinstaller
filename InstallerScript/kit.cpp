@@ -93,6 +93,68 @@ std::vector<KitResource> kitResources(const std::string& file, const YAML::Node&
     return resources;
 }
 
+// "2.0.1" as in a 'vers' resource: major in BCD, minor and bug fix in one
+// byte, final release. The schema allows only such numbers.
+std::uint32_t versVersion(const std::string& text)
+{
+    std::istringstream in(text);
+    int major = 0, minor = 0, fix = 0;
+    char dot;
+    in >> major;
+    if (in >> dot >> minor)
+        in >> dot >> fix;
+    return std::uint32_t((major / 10) << 4 | major % 10) << 24 | std::uint32_t(minor << 4 | fix) << 16 | 0x8000;
+}
+
+bool isLeap(int year)
+{
+    return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+}
+
+// "2026-11-01" as seconds since 1904 at midnight: the Macintosh clock keeps
+// local time. Throws Error for a day that does not exist or that the clock
+// cannot hold.
+std::uint32_t macDate(const std::string& file, const YAML::Node& node)
+{
+    const std::string text = node.as<std::string>();
+    const int y = std::stoi(text.substr(0, 4)), m = std::stoi(text.substr(5, 2)), d = std::stoi(text.substr(8, 2));
+    static const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (y < 1904 || y > 2039 || m < 1 || m > 12 || d < 1 || d > days[m - 1] + (m == 2 && isLeap(y)))
+        throw Error(where(placeOf(file, node)) + text + ": not a day from 1904 to 2039");
+    std::uint32_t count = d - 1;
+    for (int year = 1904; year < y; ++year)
+        count += isLeap(year) ? 366 : 365;
+    for (int month = 1; month < m; ++month)
+        count += days[month - 1] + (month == 2 && isLeap(y));
+    return count * 86400;
+}
+
+KitAbout kitAbout(const std::string& file, const YAML::Node& about)
+{
+    KitAbout a;
+    if (!about)
+        return a;
+    // Lines end with CR on the Macintosh; a YAML block ends with a newline.
+    for (char c : macRoman(file, about["text"]))
+        a.text += c == '\n' ? '\r' : c;
+    while (!a.text.empty() && a.text.back() == '\r')
+        a.text.pop_back();
+    if (a.text.empty() || a.text.size() > 32000)
+        throw Error(where(placeOf(file, about["text"])) + "the text holds 1 to 32 000 characters");
+    if (about["version"])
+        a.version = versVersion(about["version"].as<std::string>());
+    if (about["date"])
+        a.date = macDate(file, about["date"]);
+    if (about["memory"])
+        a.memory = about["memory"].as<std::uint32_t>() * 1024;
+    if (const YAML::Node icon = about["icon"]) {
+        a.iconSource = icon["source"].as<std::string>();
+        a.iconID = static_cast<std::int16_t>(icon["id"].as<int>());
+        a.iconPlace = placeOf(file, icon);
+    }
+    return a;
+}
+
 } // namespace
 
 Kit loadKit(const std::string& path)
@@ -141,6 +203,7 @@ Kit loadKit(const std::string& path)
         KitPackage package;
         package.name = macRoman(path, p["name"]);
         package.description = optional(path, p["description"]);
+        package.about = kitAbout(path, p["about"]);
         package.restart = p["restart"] && p["restart"].as<bool>();
         package.files = kitFiles(path, p["files"]);
         package.removals = kitFiles(path, p["remove"]);

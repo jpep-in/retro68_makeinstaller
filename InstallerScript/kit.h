@@ -38,9 +38,21 @@ struct KitResource {
     Place place;
 };
 
+// The information window of a package; 0 for each field it leaves out.
+struct KitAbout {
+    std::string text;           // MacRoman, lines ended by CR; empty without a window
+    std::uint32_t version = 0;  // as in 'vers'
+    std::uint32_t date = 0;     // seconds since 1904
+    std::uint32_t memory = 0;   // bytes
+    std::string iconSource;     // MacBinary path, looked for as a file's source; empty without an icon
+    std::int16_t iconID = 0;
+    Place iconPlace;
+};
+
 struct KitPackage {
     std::string name;
     std::string description;
+    KitAbout about;
     bool restart = false;
     std::vector<KitFile> files;
     std::vector<KitFile> removals; // source is empty
