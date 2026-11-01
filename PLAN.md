@@ -1,6 +1,6 @@
 # Plan de développement de MakeInstaller
 
-Plan en vigueur, révisé le 31 octobre 2026 après les essais des notes 09 à 15. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
+Plan en vigueur, révisé le 31 octobre 2026 après les essais des notes 09 à 16. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
 
 ## 1. Objet et périmètre
 
@@ -250,21 +250,33 @@ Le schéma est intégré à l'outil. Le `.r` est écrit à côté du script, sau
 
 ### 8.1 Entrées
 
-Fichiers en MacBinary II : signature et CRC vérifiés, longueurs bornées, sections sans recouvrement, nom MacRoman. AppleSingle, AppleDouble et fichiers natifs viendront ensuite, chacun avec ses tests.
+Le kit, l'Installer (type `APPL`, creator `kajr`) et le script qu'InstallerScript a écrit pour ce kit. Fichiers en MacBinary II : signature et CRC vérifiés, longueurs bornées, sections sans recouvrement, nom MacRoman. AppleSingle, AppleDouble et fichiers natifs viendront ensuite, chacun avec ses tests.
+
+```text
+MakeInstaller kit.yaml --installer Installer.bin --script "Mon Kit Script.bin" -o "Mon Kit.dsk" [--size 800K]
+MakeInstaller ... -o "Mon Kit.hda" --driver-from <image partitionnée de l'utilisateur>
+```
+
+Codes de retour : 0 succès, 2 script qui ne correspond pas au kit, 3 entrée invalide.
 
 ### 8.2 Opérations
 
-1. Calculer la taille : somme des forks arrondis aux blocs d'allocation, catalogue, extents, marge ; en taille fixe (800 Ko, 1 440 Ko), échouer sans tronquer ; en automatique, réessayer sur une image temporaire plus grande si l'écriture manque de place.
-2. Formater le volume au nom donné, sur une image temporaire.
-3. Créer les dossiers ; copier chaque fichier : forks bruts, type, creator, drapeaux du Finder (masque documenté : invisibilité, bundle, icône personnalisée ; bits transitoires remis à zéro), dates de création et de modification, verrouillage appliqué en dernier.
-4. Placer l'Installer et le script, avec des noms réservés contre les collisions.
-5. Vérifier chaque appel `hfs_*`, démonter, remonter, relire forks et métadonnées, comparer aux empreintes d'entrée.
-6. Si demandé, envelopper en `.hda` sur un fichier temporaire et relire la carte de partitions et le volume ; puis publier chaque fichier par renommage atomique, jamais avant sa vérification.
+Faites et essayées ([note 16](notes/16-disque-de-distribution.md)) :
+
+1. Vérifier le script : contrôles d'InstallerScript, puis un `infs` par source, de même chemin, type, creator et date de création que le fichier placé ; sinon demander de réécrire le script.
+2. Refuser deux fichiers du même nom à la racine (Installer, script, sources).
+3. Taille : fixe (`--size`, 800 Ko au moins), erreur si les fichiers n'y tiennent pas, jamais de changement de taille implicite ; automatique, à partir de la somme des forks, agrandie d'un quart tant que libhfs signale un volume plein.
+4. Formater le volume au nom du kit, sur une image provisoire ; copier chaque fichier par la couche commune : forks bruts, type, creator, dates brutes, verrouillage ; drapeaux du Finder `hasBeenInited` et `isOnDesk` effacés, les autres gardés.
+5. Démonter, remonter, relire chaque fichier et le comparer à ce qui a été écrit.
+6. Pour un `.hda` : Driver Descriptor Map, carte et driver repris de l'image de l'utilisateur, volume à la place de sa partition `Apple_HFS`, partition relue par libhfs.
+7. Publier par renommage, jamais avant la vérification.
+
+Les sources sont à la racine : MakeInstaller ne crée pas de dossier tant que le kit n'en demande pas.
 
 ### 8.3 Points à mesurer
 
 - ~~Conversion des dates par libhfs (fuseau horaire, heure d'été)~~ : valeur HFS brute conservée par le passage en UTC ([note 13](notes/13-couche-fichier-macbinary-hfs.md)).
-- Comparaison des noms HFS : table de collation de libhfs, pas d'égalité d'octets ni de `tolower`.
+- ~~Comparaison des noms HFS~~ : libhfs refuse lui-même deux noms égaux selon sa collation ; MakeInstaller le signale avant, à la casse ASCII près ([note 16](notes/16-disque-de-distribution.md)).
 
 ## 9. Fonction CMake `add_installer()`
 
@@ -335,8 +347,8 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 ### A5 · MakeInstaller
 
-- [ ] Volume et image partitionnée ; tailles fixes et automatiques ; relecture et publication atomique.
-- Sortie : le volume de A1-4x reproduit par l'outil et installé sous Snow.
+- [x] Volume et image partitionnée ; tailles fixes et automatiques ; relecture et publication atomique ; concordance du script et des sources ([note 16](notes/16-disque-de-distribution.md))
+- Sortie : le volume de A1-4x reproduit par l'outil et installé sous Snow. Atteinte le 31 octobre 2026 avec les cas du contrat A0 : disque écrit par MakeInstaller, Installer lancé depuis le vrai Finder (note 16).
 
 ### A6 · CMake et exemple
 
@@ -365,7 +377,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 | Installer 4.0.3 avec peu de mémoire | refus ou lenteur | 6.0.7 essayé sur un Plus de 4 Mo (note 11) ; mesures sur 1 et 2 Mo à faire |
 | `invc` en 68000 mal écrit | version fausse, ressource remplacée à tort | code minimal sans globale ni littéral, désassemblé, testé sous Snow sur 68000 et 68030 (note 11) |
 | Fichiers remplacés laissés dans « Installer Temp » si l'Installer ne quitte pas normalement | anciens fichiers et dossier « Dossier Système » sur la cible | à vérifier depuis le vrai Finder et sur matériel ; le signaler dans la documentation du kit |
-| Destination par défaut sous System 7 : le disque de démarrage | installation sur le mauvais disque, ou refus si la source y est | contrôle de conflit de l'Installer (note 11) ; préférence `inpr` à étudier |
+| Destination par défaut : le disque de démarrage, sous System 7 et sous System 6.0.8 lancé depuis le Finder | installation sur le mauvais disque, ou refus si la source y est | contrôle de conflit de l'Installer (note 11) ; préférence `inpr` à étudier ; le dire dans la documentation du kit |
 | Noms localisés des fichiers installés | composant non reconnu, doublon | règles par nom localisé, comme NSI |
 | Droits sur l'Installer et les composants | distribution impossible | séparation outil/contenu, décision de l'utilisateur, revue A8 |
 | Provenance des gabarits Rez | refus en amont | registre de provenance A0 |
@@ -374,14 +386,14 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 ## 13. Questions ouvertes
 
-1. Comment l'Installer lancé seul choisit-il son script parmi plusieurs documents ?
+1. Comment l'Installer lancé seul choisit-il son script parmi plusieurs documents ? Avec un seul script posé à côté de lui, il l'ouvre (note 16) ; le cas de plusieurs scripts reste à essayer.
 2. ~~Versions égales : l'Installer 4.0.3 remplace-t-il le fichier ?~~ Oui (note 10, cas v4).
 3. ~~L'Installer 4.0.3 accepte-t-il des `infs` en cible ?~~ Oui, avec la même comparaison de version qu'un `intf` (note 11, cas q3).
 4. Quelle politique pour `invs` : absence, 4.0.3, ou valeur choisie selon le profil ?
 5. ~~Le framework 766 suffit-il à empêcher toute rétrogradation en installation personnalisée ?~~ Non : un sous-paquet visible ou un atome partagé mène encore à l'atome, et seul `leaveAloneIfNewer` le protège alors, par un dialogue dont une réponse rétrograde (note 11). Il faut les deux, et les règles de profil du [§ 3](#3-contrat-de-protection).
 6. L'Installer 4.0.3 sur un Plus de 1 ou 2 Mo ?
 7. Le dossier « Installer Temp » reste-t-il sous System 6.0.7 quand l'Installer est lancé depuis le vrai Finder ?
-8. Une préférence `inpr` peut-elle faire proposer la bonne destination sous System 7, où l'Installer propose le disque de démarrage ?
+8. Une préférence `inpr` peut-elle faire proposer la bonne destination quand l'Installer propose le disque de démarrage : sous System 7, et sous System 6.0.8 lancé depuis le Finder (note 16) ?
 9. Comment exiger `min-system` : `checkFileVersion` sur le System de la cible (`special-macs:System`), ou `checkGestalt` `'sysv'` du System actif ? Le kit le décrit déjà ; le script ne le vérifie pas encore.
 
 ## 14. Sources
@@ -411,3 +423,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 31 octobre 2026 | A4, première partie (note 14) : lecture et validation des kits par yaml-cpp et valijson. |
 | 31 octobre 2026 | A4, deuxième partie (note 15) : `InstallerScriptTypes.r` vérifié sur les scripts d'Apple, script écrit et compilé par InstallerScript, cas du contrat A0 rejoués sous Snow ; constantes en tête du `.r` au lieu d'un en-tête séparé ; contribution C4 et question 9 ajoutées. |
 | 31 octobre 2026 | A4 terminée : contrôles du script compilé et option `--check` (note 15) ; § 7.3 réécrit pour un `.r` généré, la concordance des sources passe à MakeInstaller. |
+| 31 octobre 2026 | A5 faite (note 16) : MakeInstaller écrit, relit et publie le disque de distribution, `.dsk` ou `.hda` ; installation depuis le vrai Finder sous Snow ; § 8 réécrit ; question 1 en partie close ; destination par défaut sous System 6.0.8. |

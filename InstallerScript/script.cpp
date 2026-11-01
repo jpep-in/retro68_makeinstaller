@@ -6,13 +6,12 @@
 #include "script.h"
 
 #include "error.h"
-#include "macbinary.h"
 #include "macroman.h"
 #include "resourcefork.h"
+#include "sources.h"
 
 #include <cctype>
 #include <cstdio>
-#include <filesystem>
 #include <map>
 #include <memory>
 #include <set>
@@ -98,18 +97,9 @@ std::string targetPath(const KitFile& f)
     return path;
 }
 
-// HFS ignores case in names; ASCII is enough to catch the usual mistakes.
-std::string folded(std::string name)
-{
-    for (char& c : name)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return name;
-}
-
-struct Source {
-    std::string diskName; // on the distribution disk
-    std::string prefix;   // of its #define names
-    MacFile file;
+struct Source : SourceFile {
+    explicit Source(const SourceFile& f) : SourceFile(f) {}
+    std::string prefix; // of its #define names
     std::uint32_t version = 0;
     int id = 0;
 };
@@ -128,11 +118,13 @@ public:
 
     ScriptSource write()
     {
+        for (const SourceFile& f : readSources(kit, kitPath))
+            addSource(f);
         for (const KitPackage& p : kit.packages) {
             if (p.files.empty() && p.removals.empty())
                 throw Error(where(p.place) + "this package installs nothing");
             for (const KitFile& f : p.files)
-                addTarget(f, &addSource(f));
+                addTarget(f, sourceByPath.at(sourcePath(f, kitPath)));
             for (const KitFile& f : p.removals)
                 addTarget(f, nullptr);
         }
@@ -155,8 +147,7 @@ private:
     const Kit& kit;
     const std::string& kitPath;
     std::vector<std::unique_ptr<Source>> sources;
-    std::map<std::string, Source*> sourceByPath;
-    std::map<std::string, std::string> sourceByDiskName; // as the kit writes it
+    std::map<std::string, const Source*> sourceByPath;
     std::vector<Target> targets;
     std::map<std::string, int> targetLines;
     std::set<std::string> sourceNames, targetNames;
@@ -164,34 +155,20 @@ private:
     std::ostringstream r;
     ScriptSource out;
 
-    Source& addSource(const KitFile& f)
+    void addSource(const SourceFile& f)
     {
-        const std::string path =
-            (std::filesystem::path(kitPath).parent_path() / f.source).lexically_normal().string();
-        if (Source* known = sourceByPath[path])
-            return *known;
-        auto s = std::make_unique<Source>();
-        try {
-            s->file = readMacBinary(readFileBytes(path));
-        } catch (const Error& e) {
-            throw Error(where(f.place) + f.source + ": " + e.what());
-        }
-        s->diskName = f.name;
-        auto [other, added] = sourceByDiskName.emplace(folded(f.name), f.source);
-        if (!added)
-            throw Error(where(f.place) + f.source + " and " + other->second + " would both be \""
-                        + macRomanToUtf8(f.name) + "\" on the distribution disk");
+        auto s = std::make_unique<Source>(f);
         if (auto vers = findResource(s->file.rsrc, kVers, 1); vers && vers->size() >= 4)
             s->version = std::uint32_t((*vers)[0]) << 24 | (*vers)[1] << 16 | (*vers)[2] << 8 | (*vers)[3];
         else
             out.warnings.push_back(where(f.place) + f.source + " has no 'vers' 1 resource: \""
-                                   + macRomanToUtf8(f.name) + "\" is installed only where it is absent");
+                                   + macRomanToUtf8(f.diskName) + "\" is installed only where it is absent");
         if (s->version == 0xFFFFFFFF)
             throw Error(where(f.place) + f.source + ": version $FFFFFFFF leaves no room for a newer one");
-        s->prefix = identifier(f.name, sourceNames);
+        s->prefix = identifier(f.diskName, sourceNames);
         s->id = 1000 + static_cast<int>(sources.size());
+        sourceByPath[f.path] = s.get();
         sources.push_back(std::move(s));
-        return *(sourceByPath[path] = sources.back().get());
     }
 
     void addTarget(const KitFile& f, const Source* source)

@@ -49,12 +49,19 @@ Error hfsError(const std::string& what)
     return Error(what + ": " + (hfs_error ? hfs_error : std::strerror(errno)));
 }
 
+[[noreturn]] void throwWriteError(const std::string& what)
+{
+    if (errno == ENOSPC)
+        throw VolumeFull(what + ": the volume is full");
+    throw hfsError(what);
+}
+
 void writeFork(hfsfile* f, int fork, const std::vector<std::uint8_t>& bytes, const std::string& what)
 {
     if (hfs_setfork(f, fork) == -1)
         throw hfsError(what);
     if (!bytes.empty() && hfs_write(f, bytes.data(), bytes.size()) != bytes.size())
-        throw hfsError(what);
+        throwWriteError(what);
 }
 
 std::vector<std::uint8_t> readFork(hfsfile* f, int fork, unsigned long size, const std::string& what)
@@ -77,10 +84,10 @@ void HfsVolume::format(const std::string& image, std::uint64_t bytes, const std:
         throw hfsError(image);
 }
 
-HfsVolume::HfsVolume(const std::string& image, bool writable)
+HfsVolume::HfsVolume(const std::string& image, bool writable, int partition)
 {
     useRawDates();
-    vol_ = hfs_mount(image.c_str(), 0, writable ? HFS_MODE_RDWR : HFS_MODE_RDONLY);
+    vol_ = hfs_mount(image.c_str(), partition, writable ? HFS_MODE_RDWR : HFS_MODE_RDONLY);
     if (!vol_)
         throw hfsError(image);
 }
@@ -108,15 +115,17 @@ void HfsVolume::writeFile(const MacFile& file)
     // The real type and creator go in with the other attributes below:
     // hfs_create takes them as C strings, which a zero byte would cut.
     hfsfile* f = hfs_create(vol_, path.c_str(), "????", "????");
-    if (!f)
-        throw errno == EEXIST ? Error(shown + ": a file of that name (case ignored) is already on the volume")
-                              : hfsError(shown);
+    if (!f) {
+        if (errno == EEXIST)
+            throw Error(shown + ": a file of that name (case ignored) is already on the volume");
+        throwWriteError(shown);
+    }
     try {
         writeFork(f, 0, file.data, shown);
         writeFork(f, 1, file.rsrc, shown);
         if (hfs_close(f) == -1) {
             f = nullptr;
-            throw hfsError(shown);
+            throwWriteError(shown);
         }
         f = nullptr;
 

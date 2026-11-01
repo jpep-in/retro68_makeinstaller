@@ -83,10 +83,11 @@ public:
     }
 
     // A Pascal string padded to an even length.
-    void string()
+    std::string string()
     {
-        const std::size_t length = get(1);
+        const std::size_t length = get(1), start = at;
         skip(length % 2 ? length : length + 1);
+        return std::string(r.data.begin() + start, r.data.begin() + start + length);
     }
 
     void skip(std::size_t n)
@@ -272,6 +273,26 @@ bool collectAtoms(const Script& s, int id, std::set<int>& path, std::set<int>& a
 }
 
 } // namespace
+
+std::vector<SourceSpec> readSourceSpecs(const std::vector<Resource>& script)
+{
+    std::vector<SourceSpec> specs;
+    for (const Resource& r : script) {
+        if (r.type != kInfs)
+            continue;
+        Fields f(r);
+        SourceSpec s;
+        s.id = r.id;
+        s.type = f.get(4);
+        s.creator = f.get(4);
+        s.created = f.get(4);
+        f.skip(2); // flags
+        s.path = f.string();
+        f.end();
+        specs.push_back(s);
+    }
+    return specs;
+}
 
 CheckResult checkScript(const std::vector<Resource>& resources,
                         const std::vector<std::pair<std::uint32_t, int>>& declared)

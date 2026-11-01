@@ -2,6 +2,7 @@
 // HFS volume in an image file, through libhfs.
 #pragma once
 
+#include "error.h"
 #include "macbinary.h"
 
 #include <cstdint>
@@ -11,12 +12,19 @@ struct _hfsvol_;
 
 namespace makeinstaller {
 
+// No room left on the volume for a file.
+struct VolumeFull : Error {
+    using Error::Error;
+};
+
 class HfsVolume {
 public:
     // Creates the image file, of the given size, holding an empty volume.
     static void format(const std::string& image, std::uint64_t bytes, const std::string& name);
 
-    HfsVolume(const std::string& image, bool writable);
+    // PARTITION 0 is the whole image; 1 is the first Apple_HFS partition
+    // of a partitioned one.
+    HfsVolume(const std::string& image, bool writable, int partition = 0);
     ~HfsVolume();
     HfsVolume(const HfsVolume&) = delete;
     HfsVolume& operator=(const HfsVolume&) = delete;
@@ -25,8 +33,8 @@ public:
     void close();
 
     // Writes a file at the root, forks and catalog information as given.
-    // Throws if the name is taken (HFS compares names without case) or the
-    // volume is full; no partial file is left behind.
+    // Throws if the name is taken (HFS compares names without case), or
+    // VolumeFull; no partial file is left behind.
     void writeFile(const MacFile& file);
 
     MacFile readFile(const std::string& name);

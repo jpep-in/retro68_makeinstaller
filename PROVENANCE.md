@@ -40,6 +40,9 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | [InstallerScript/script.cpp](InstallerScript/script.cpp), [script.h](InstallerScript/script.h), [check.cpp](InstallerScript/check.cpp), [check.h](InstallerScript/check.h) | contrat de protection ([PLAN.md](PLAN.md), § 3) ; notes 10 à 12 ; préfixes `special-xxxx` du Technical Guide 4.0.3 | combinaisons de drapeaux observées chez Apple (`$E093`, `$C003`) ; types des dossiers spéciaux | GPL-3.0-or-later |
 | [common/resourcefork.cpp](common/resourcefork.cpp) et son en-tête | Inside Macintosh: More Macintosh Toolbox (carte du fork de ressources) | disposition de l'en-tête et de la carte | GPL-3.0-or-later |
 | [tests/check-templates.py](tests/check-templates.py), [check-script.py](tests/check-script.py) | le codec | — | GPL-3.0-or-later |
+| [InstallerScript/sources.cpp](InstallerScript/sources.cpp) et son en-tête | — | — | GPL-3.0-or-later |
+| [MakeInstaller/main.cpp](MakeInstaller/main.cpp) | Inside Macintosh: Devices (Driver Descriptor Map, carte des partitions) ; `scripts/partition-image.py` du dépôt Mamba, du même auteur, pour la méthode ; drapeaux du Finder d'Inside Macintosh: Macintosh Toolbox Essentials | disposition des blocs 0 et 1 et des champs de taille de la carte ; aucun driver : il vient de l'image de l'utilisateur | GPL-3.0-or-later |
+| [tests/check-disk.py](tests/check-disk.py) | spécification MacBinary II ; carte des partitions | — | GPL-3.0-or-later |
 
 ## Outils et données employés, non inclus
 
@@ -62,3 +65,4 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | 31 octobre 2026 | Schéma des kits, lecture et validation (A4, première partie). |
 | 31 octobre 2026 | Types Rez, génération du script, lecteur de fork de ressources et leurs tests (A4, deuxième partie). |
 | 31 octobre 2026 | Contrôles du script compilé (A4, troisième partie). |
+| 31 octobre 2026 | MakeInstaller, liste partagée des sources et leur test (A5). |

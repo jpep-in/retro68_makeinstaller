@@ -21,3 +21,4 @@ Les essais du 30 octobre 2026 ont été menés depuis le dépôt Mamba (révisio
 | [13 · Couche fichier : MacBinary II et volumes HFS](13-couche-fichier-macbinary-hfs.md) | Lecture MacBinary II validée, copie sans perte sur un volume HFS par libhfs, dates brutes, contre-épreuve hfsutils |
 | [14 · Kits en YAML validés par un JSON Schema](14-kit-yaml-et-schema.md) | Choix du format, complétion dans CLion, schéma du kit, lecture par yaml-cpp et validation par valijson avec ligne et colonne |
 | [15 · Génération du script](15-generation-du-script.md) | Types Rez vérifiés sur les octets des scripts d'Apple ; script écrit par InstallerScript avec les règles du contrat ; cas du contrat A0 rejoués sous Snow |
+| [16 · Disque de distribution](16-disque-de-distribution.md) | MakeInstaller : volume relu et publié, concordance du script, image partitionnée ; installation depuis le vrai Finder sous Snow |

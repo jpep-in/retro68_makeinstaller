@@ -8,7 +8,10 @@ Usage: python3 -I mkkit-yaml.py OUTDIR TARGET
 
 INSTALLERSCRIPT (environment) is the tool, build/InstallerScript by default.
 The kit bears the name of the volume that holds the sources, SRC_VOLUME
-("System 6.0.8" by default). Writes apps.txt, as mkkit-a2.py does.
+("System 6.0.8" by default). Writes apps.txt, as mkkit-a2.py does. With
+DIST_INSTALLER, Apple's Installer, MakeInstaller (MAKEINSTALLER, next to
+InstallerScript by default) also writes the distribution disk dist.hda, with
+the driver of the System image TEMPLATE.
 """
 import importlib.util
 import os
@@ -49,4 +52,9 @@ packages:
 subprocess.run([tool, f"{out}/kit.yaml", "-o", f"{out}/Kit Script.bin"], check=True)
 with open(f"{out}/apps.txt", "w") as f:
     f.write(f"{out}/Payload.bin,{out}/Notes.bin")
+if "DIST_INSTALLER" in os.environ:
+    maker = os.environ.get("MAKEINSTALLER", os.path.join(os.path.dirname(tool), "MakeInstaller"))
+    subprocess.run([maker, f"{out}/kit.yaml", "--installer", os.environ["DIST_INSTALLER"],
+                    "--script", f"{out}/Kit Script.bin", "-o", f"{out}/dist.hda", "--driver-from", a2.TEMPLATE],
+                   check=True)
 print("built", out, target)

@@ -44,6 +44,7 @@ configure_file(InstallerScript/kit-schema.cpp.in kit-schema.cpp @ONLY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS schema/macinstaller.schema.json)
 add_library(installer_kit STATIC
     InstallerScript/kit.cpp
+    InstallerScript/sources.cpp
     InstallerScript/script.cpp
     InstallerScript/check.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/kit-schema.cpp")
@@ -56,6 +57,9 @@ target_link_libraries(InstallerScript PRIVATE installer_kit)
 target_compile_definitions(InstallerScript PRIVATE
     REZ_PATH="${REZ}" RINCLUDES_PATH="${CMAKE_CURRENT_SOURCE_DIR}/RIncludes")
 
+add_executable(MakeInstaller MakeInstaller/main.cpp)
+target_link_libraries(MakeInstaller PRIVATE installer_kit)
+
 enable_testing()
 add_executable(unit-tests tests/unit-tests.cpp)
 target_link_libraries(unit-tests PRIVATE installer_kit)
@@ -64,6 +68,8 @@ add_test(NAME unit-tests COMMAND unit-tests "${CMAKE_CURRENT_BINARY_DIR}/test-wo
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME templates COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-templates.py"
     "${REZ}" "${CMAKE_CURRENT_BINARY_DIR}/test-work/templates")
+add_test(NAME disk COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-disk.py"
+    $<TARGET_FILE:InstallerScript> $<TARGET_FILE:MakeInstaller> "${REZ}" "${CMAKE_CURRENT_BINARY_DIR}/test-work/disk")
 add_test(NAME script COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-script.py"
     $<TARGET_FILE:InstallerScript> "${REZ}" "${CMAKE_CURRENT_BINARY_DIR}/test-work/script")
 

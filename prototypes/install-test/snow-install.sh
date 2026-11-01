@@ -11,7 +11,9 @@
 # as written by mkkit*.py. The run and its screenshots go to CASE_DIR/run-TAG;
 # the target disk after the run is CASE_DIR/run-TAG/scsi1.img.
 # Variables: SYSTEM (partitioned System image), ROM, MODEL (Plus or SE30),
-# SECONDS_RUN (110), DATETIME.
+# SECONDS_RUN (110), DATETIME. With DIST, a distribution disk made by
+# MakeInstaller, the System keeps its Finder and nothing is copied to it:
+# DIST is attached at SCSI ID 2, and the clicks open the Installer from it.
 set -euo pipefail
 CASE="$1"; INSTALLER="$2"; TAG="$3"; shift 3
 T=/Users/john/git-repositories/Retro68-build/toolchain/bin
@@ -33,20 +35,26 @@ disk="$run/boot.img"
 cp "$SYSTEM" "$disk"
 # hfsutils keeps its current volume in $HOME/.hcwd: one per run folder.
 hfs() { HOME="$run" "$T/$@"; }
+dist=()
 hfs hmount "$disk" >/dev/null
-hfs hdel ":System Folder:Responder" 2>/dev/null || true
-hfs hrename ":System Folder:Finder" ":System Folder:Finder.orig"
-hfs hcopy -m "$INSTALLER" ":System Folder:Finder"
-hfs hcopy -m "$CASE/Kit Script.bin" ":System Folder:"
-apps="$CASE/Payload.bin"
-[ -f "$CASE/apps.txt" ] && apps="$(cat "$CASE/apps.txt")"
-IFS=',' read -r -a files <<< "$apps"
-for f in "${files[@]}"; do
-    hfs hcopy -m "$f" ":"
-done
+hfs hdel ":System Folder:Responder" 2>/dev/null || true # it would ask for the Mac's name
+if [ -n "${DIST:-}" ]; then
+    dist=(--hdd "2=$DIST")
+else
+    hfs hrename ":System Folder:Finder" ":System Folder:Finder.orig"
+    hfs hcopy -m "$INSTALLER" ":System Folder:Finder"
+    hfs hcopy -m "$CASE/Kit Script.bin" ":System Folder:"
+    apps="$CASE/Payload.bin"
+    [ -f "$CASE/apps.txt" ] && apps="$(cat "$CASE/apps.txt")"
+    IFS=',' read -r -a files <<< "$apps"
+    for f in "${files[@]}"; do
+        hfs hcopy -m "$f" ":"
+    done
+fi
 hfs humount
 status=0
-"$RUNNER" --rom "$ROM" ${model[@]+"${model[@]}"} --hdd "0=$disk" --hdd "1=$CASE/cible.hda" --work-dir "$run" \
+"$RUNNER" --rom "$ROM" ${model[@]+"${model[@]}"} --hdd "0=$disk" --hdd "1=$CASE/cible.hda" ${dist[@]+"${dist[@]}"} \
+    --work-dir "$run" \
     --datetime "${DATETIME:-2026-10-16 12:00:00}" --seconds "${SECONDS_RUN:-110}" \
     --screenshot "$run/screen.png" "$@" > "$run/runner.log" 2>&1 || status=$?
 echo "snow-runner exit $status"

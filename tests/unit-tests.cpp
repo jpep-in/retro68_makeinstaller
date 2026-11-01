@@ -161,7 +161,13 @@ void testHfsVolume(const std::string& work)
     for (const MacFile& f : files)
         writer.writeFile(f);
     checkThrows([&] { writer.writeFile(sample("EMPTY", 1, 1)); }, "name taken, other case");
-    checkThrows([&] { writer.writeFile(sample("Too big", 900000, 0)); }, "volume full");
+    bool full = false;
+    try {
+        writer.writeFile(sample("Too big", 900000, 0));
+    } catch (const VolumeFull&) {
+        full = true; // MakeInstaller tries a larger volume on this one only
+    }
+    check(full, "volume full reported as VolumeFull");
     writer.close();
 
     // Reading back through libhfs undoes any time zone shift of the write,

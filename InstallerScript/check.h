@@ -17,6 +17,18 @@ struct CheckResult {
     std::vector<std::string> warnings;
 };
 
+// A source file spec ('infs'): the file the Installer looks for.
+struct SourceSpec {
+    int id = 0;
+    std::uint32_t type = 0;
+    std::uint32_t creator = 0;
+    std::uint32_t created = 0; // raw HFS date
+    std::string path;          // MacRoman, from the volume name
+};
+
+// Throws Error for a malformed 'infs'.
+std::vector<SourceSpec> readSourceSpecs(const std::vector<Resource>& script);
+
 // Checks the references between the script's resources and the rules of
 // profile P1 that its bytes show (PLAN.md, sections 3 and 7.3). DECLARED,
 // when not empty, lists the resources the Rez source declares: each must

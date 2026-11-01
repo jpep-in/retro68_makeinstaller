@@ -170,12 +170,12 @@ Le test échoue bien quand le contrôle de la règle 5 est désactivé. Un scrip
   - les dossiers spéciaux et les sous-dossiers ;
   - le redémarrage.
 - Le SE/30 et System 7.0.1 n'ont pas été essayés avec ces scripts.
-- Les sources sont sur le disque de démarrage, dont le kit porte le nom ; un disque de distribution séparé viendra avec MakeInstaller (étape A5).
+- Les sources sont sur le disque de démarrage, dont le kit porte le nom ; le disque de distribution écrit par MakeInstaller est essayé dans la [note 16](16-disque-de-distribution.md).
 - Les dossiers `application` (choix du dossier par l'utilisateur, `folder-user`) et `fonts` sont refusés ; `min-system` n'est pas vérifié.
 - Les textes de l'installation standard sont en anglais et fixes.
 - Une source sans `vers` ne met jamais à jour un fichier existant.
 - Comme dans la note 12, une cible dont le fork de données est vide et qui n'a pas de fork de ressources compte comme absente.
-- Les contrôles ne comparent pas encore les sources d'un `infs` (date, type, creator) aux fichiers du disque de distribution : MakeInstaller le fera en plaçant ces fichiers (étape A5).
+- Les contrôles d'InstallerScript ne comparent pas les `infs` (date, type, creator) aux fichiers : MakeInstaller le fait en les plaçant ([note 16](16-disque-de-distribution.md)).
 - Le commentaire en tête du `.r` reprend le chemin du kit tel qu'il est donné à l'outil.
 
 ## Révisions
@@ -184,3 +184,4 @@ Le test échoue bien quand le contrôle de la règle 5 est désactivé. Un scrip
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
 | 31 octobre 2026 | Contrôles du script compilé et option `--check` (A4, troisième partie). |
+| 31 octobre 2026 | Renvois vers la note 16 pour le disque de distribution et la concordance des sources. |
