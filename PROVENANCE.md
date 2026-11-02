@@ -80,3 +80,5 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | 1er novembre 2026 | Fiche d'un paquet : type `inpc` dans les types Rez, écriture et contrôle de l'`inpc`, de sa `TEXT` et des icônes (note 22). |
 | 1er novembre 2026 | System minimal : règles de `min-system`, chemin des `intf` lu par le contrôle (note 23). |
 | 2 novembre 2026 | Accessoires de bureau : fonctions `deskAccessoryVersion` et `checkDeskAccessory`, lecture d'une version en texte, deux paquets par accessoire et leur contrôle (note 25). |
+| 2 novembre 2026 | Ensembles de paquets : clés `bundles` et `easy-install`, règle 2 révisée dans le contrôle (note 26). |
+| 2 novembre 2026 | Conditions sur la cible : clés `requires` et `unless-present`, règle 4 assouplie (note 27). |

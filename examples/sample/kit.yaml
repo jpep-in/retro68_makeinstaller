@@ -6,6 +6,8 @@ splash:                         # optional: shown when the Installer opens
   black-and-white: Splash.pict  # PICT file, at most 433 x 220 pixels
   color: Splash color.pict      # optional: on screens of 16 colors or more
 
+easy-install: Everything       # optional: Easy Install installs this bundle only
+
 packages:
   - name: My Application
     description: An application built with Retro68.
@@ -41,3 +43,10 @@ packages:
         source: MyDriver.bin
         version: after-driver-name  # the four bytes after the driver's name
         by-name: true               # replaces the .ENET0 driver, whatever its ID
+
+bundles:                        # optional: listed first in Custom Install
+  - name: Everything
+    description: My Application, Mamba and the driver.
+    packages: [My Application, Mamba, My Driver]
+  - name: Mamba alone
+    packages: [Mamba]

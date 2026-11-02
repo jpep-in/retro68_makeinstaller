@@ -563,6 +563,9 @@ CheckResult checkScript(const std::vector<Resource>& resources,
 
     std::set<int> added; // packages that a rule adds to Easy or Custom Install
     std::map<int, std::uint32_t> copiedVersion; // target -> version its file atom compares
+    std::set<int> atomTargets;                  // targets that some atom copies or deletes
+    for (const auto& [id, a] : s.atoms)
+        atomTargets.insert(a.target);
     for (const auto& [id, a] : s.atoms)
         if ((a.flags & kCopy) && (a.flags & kUseVersProcToCompare))
             copiedVersion[a.target] = a.version;
@@ -594,9 +597,9 @@ CheckResult checkScript(const std::vector<Resource>& resources,
                 continue;
             auto copied = copiedVersion.find(c.file);
             if (copied == copiedVersion.end()) {
-                // The version of the target's System, against min-system, protects no file.
-                const auto target = s.targets.find(c.file);
-                if (target == s.targets.end() || target->second != "special-macs:System")
+                // A file that no atom touches, such as the target's System for
+                // min-system or a required file, protects nothing by its version.
+                if (atomTargets.count(c.file))
                     error(name(kInrl, id) + ": reads the version of " + name(kIntf, c.file)
                           + ", which no atom compares (profile rule 4)");
             }
@@ -674,10 +677,75 @@ CheckResult checkScript(const std::vector<Resource>& resources,
                         && (s.resourceAtoms.at(a.second).flags & kLeaveAloneIfNewer)))
                     ++visiblePackages[a];
     }
-    for (const auto& [a, count] : visiblePackages)
-        if (count > 1)
-            error(name(a.first, a.second) + ": compares versions but belongs to " + std::to_string(count)
-                  + " visible packages (profile rule 2)");
+    // Revised for bundles: an atom may belong to several visible packages
+    // when one of them, its own, is hidden from Custom Install by conditions
+    // that also hide each of the others, and Easy Install adds none of the
+    // others. Hiding the component then hides every way to it.
+    std::map<int, std::set<int>> hiddenBy; // visible package -> assertions whose presence hides it in Custom Install
+    std::map<int, int> customRules;        // visible package -> rules of framework 766 that add it
+    std::set<int> easyAdded;               // packages that rules of framework 1 add
+    for (int framework : {766, 1}) {
+        auto f = s.frameworks.find(framework);
+        if (f == s.frameworks.end())
+            continue;
+        for (int ruleID : f->second) {
+            auto clauses = s.rules.find(ruleID);
+            if (clauses == s.rules.end())
+                continue;
+            std::set<int> hiding;
+            for (const Clause& c : clauses->second)
+                if (c.key == kCheckAnyNonAssertion)
+                    hiding.insert(c.ids.begin(), c.ids.end());
+            for (const Clause& c : clauses->second) {
+                if (framework == 1 && c.key == kAddPackages)
+                    easyAdded.insert(c.ids.begin(), c.ids.end());
+                if (framework != 766 || c.key != kAddCustomItems)
+                    continue;
+                for (int p : c.ids) {
+                    // Hidden only by what hides it under every rule that adds it.
+                    std::set<int>& hidden = hiddenBy[p];
+                    if (customRules[p]++ == 0) {
+                        hidden = hiding;
+                    } else {
+                        std::set<int> both;
+                        std::set_intersection(hidden.begin(), hidden.end(), hiding.begin(), hiding.end(),
+                                              std::inserter(both, both.end()));
+                        hidden = both;
+                    }
+                }
+            }
+        }
+    }
+    std::map<std::pair<std::uint32_t, int>, std::vector<int>> holders; // atom -> visible packages that reach it
+    for (const auto& [id, p] : s.packages) {
+        if (!(p.flags & kShowsOnCustom))
+            continue;
+        std::set<int> path;
+        std::set<std::pair<std::uint32_t, int>> atoms;
+        if (collectAtoms(s, id, path, atoms))
+            for (const auto& a : atoms)
+                if (visiblePackages.count(a))
+                    holders[a].push_back(id);
+    }
+    for (const auto& [a, packages] : holders) {
+        if (packages.size() < 2)
+            continue;
+        // A package that no rule of framework 766 adds tells nothing of when it is hidden.
+        bool covered = false;
+        for (int own : packages) {
+            bool hidesAll = true;
+            for (int other : packages)
+                if (other != own
+                    && (easyAdded.count(other)
+                        || !std::includes(hiddenBy[other].begin(), hiddenBy[other].end(), hiddenBy[own].begin(),
+                                          hiddenBy[own].end())))
+                    hidesAll = false;
+            covered = covered || hidesAll;
+        }
+        if (!covered || std::any_of(packages.begin(), packages.end(), [&](int p) { return customRules[p] == 0; }))
+            error(name(a.first, a.second) + ": compares versions but belongs to " + std::to_string(packages.size())
+                  + " visible packages, and none of them, once hidden, hides the others (profile rule 2)");
+    }
 
     for (const auto& [id, p] : s.packages)
         if (!added.count(id) && !subPackages.count(id))

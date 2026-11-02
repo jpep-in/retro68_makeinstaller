@@ -255,13 +255,16 @@ for what, text, message in [
     ("valid script", GOOD, None),
     ("resource fork read unguarded", GOOD.replace("checkFileRsrcForkExists { 1000 }, ", ""), "profile rule 5"),
     ("visible sub-package", GOOD + PARENT, "yet shown on Custom Install (profile rule 1)"),
-    ("atom in two visible packages", GOOD + SHARED, "belongs to 2 visible packages (profile rule 2)"),
+    ("atom in two visible packages", GOOD + SHARED, "belongs to 2 visible packages, and none of them"),
     ("rule reads another version", GOOD.replace("0x02008001", "0x01008000"), "(profile rule 4)"),
     ("missing target", GOOD.replace("0, 1000,\n", "0, 2000,\n"), "its target 'intf' 2000 is missing"),
     ("missing framework", GOOD.replace("resource 'infr' (766)", "resource 'infr' (767)"), "'infr' 766: missing"),
     ("package cycle", GOOD.replace("{ 'infa', 1000 }", "{ 'infa', 1000; 'inpk', 1000 }"), "form a cycle"),
     ("version of the System", system_check("special-macs:System"), None),
-    ("version of a file no atom copies", system_check(":Other"), "which no atom compares (profile rule 4)"),
+    ("version of a file no atom touches", system_check(":Other"), None),
+    ("version of a file an atom deletes, not compares",
+     system_check(":Other") + "resource 'infa' (1001) { format1 { deleteWhenRemoving | deleteWhenInstalling | rsrcFork"
+     " | dataFork, 0, 0, 1, { }, 0, 0, 0, \"Other\" } };\n", "which no atom compares (profile rule 4)"),
     ("package comment", COMMENTED + COMMENT + TEXT + "data 'ICN#' (1024) { $\"00\" };\n", None),
     ("package comment without its text", COMMENTED + COMMENT, "its text 'TEXT' 1000 is missing"),
     ("package comment without its icon", COMMENTED + COMMENT + TEXT, "no 'ICN#', 'icl4', 'icl8' or 'ICON' 1024"),
@@ -492,6 +495,115 @@ for what, text, message in [
         check(result.returncode == 0 and not result.stderr, f"{what} passes: {result.stderr.strip()}")
     else:
         check(result.returncode == 2 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
+
+# Bundles: named sets of packages, listed first in Custom Install; one of
+# them is what Easy Install installs. A bundle with a desk accessory is
+# written twice, as the desk accessory's package is.
+BUNDLE_KIT = """\
+name: Test Kit
+easy-install: With DA
+packages:
+  - name: Payload
+    files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
+  - name: Notes
+    files: [{ name: Notes, source: Notes.bin, folder: control-panels }]
+  - name: Text DA
+    files: [{ name: Text DA, source: Text.bin, folder: apple-menu-items }]
+bundles:
+  - name: Both
+    packages: [Payload, Notes]
+  - name: With DA
+    description: Payload and the desk accessory
+    about: { text: What the bundle holds. }
+    packages: [Payload, Text DA]
+"""
+result = installer_script(BUNDLE_KIT)
+check(result.returncode == 0, f"bundle kit accepted: {result.stderr}")
+res = {(t, i): codec.decode(t, d) for t, i, _, _, d in codec.resources(script)}
+parts = lambda i: [(x["type"], x["id"]) for x in res[("inpk", i)]["parts"]]
+check(parts(2000) == parts(1000) + parts(1001) and res[("inpk", 2000)]["name"] == "Both",
+      "a bundle holds the parts of its packages")
+check(parts(2001) == parts(1000) + parts(1002) and parts(2501) == parts(1000) + parts(1502)
+      and res[("inpk", 2501)]["flags"] == 0x8000 and res[("inpk", 2001)]["comment"] == 2001
+      and res[("inpc", 2001)]["text"] == 2001,
+      "a bundle with a desk accessory, for System 7 and for System 6, with its information window")
+rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
+added = [[x["id"] for c in rules[r["id"]] if c["clause"] == "addCustomItems" for x in c["packages"]]
+         for r in res[("infr", 766)]["sets"][0]["rules"]]
+check(added == [[2000], [2501], [2001], [1000], [1001], [1502], [1002]], f"Custom Install lists the bundles first: {added}")
+both = [c for c in rules[res[("infr", 766)]["sets"][0]["rules"][0]["id"]] if c["clause"] == "checkAnyNonAssertion"]
+check(len(both) == 4, "a bundle is hidden when one of its packages would be")
+easy = res[("infr", 1)]["sets"]
+easy_added = [x["id"] for st in easy for r in st["rules"] for c in rules[r["id"]] if c["clause"] == "addPackages"
+              for x in c["packages"]]
+check(len(easy) == 3 and len(easy[0]["rules"]) == 1 and sorted(easy_added) == [1000, 1002, 1502],
+      f"Easy Install: the bundle's description, then its packages only: {easy_added}")
+result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
+check(result.returncode == 0 and not result.stderr, f"the bundle script passes --check: {result.stderr}")
+
+for what, change, message in [
+    ("bundle of an unknown package", ("packages: [Payload, Notes]", "packages: [Payload, Other]"),
+     'no package, or several, is named "Other"'),
+    ("bundle named as a package", ("  - name: Both", "  - name: Notes"), "is already the name of a package"),
+    ("package twice in a bundle", ("packages: [Payload, Notes]", "packages: [Payload, Payload]"),
+     "is already in this bundle"),
+    ("unknown easy-install bundle", ("easy-install: With DA", "easy-install: Other"), 'no bundle is named "Other"'),
+]:
+    result = installer_script(BUNDLE_KIT.replace(*change))
+    check(result.returncode == 3 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
+
+installer_script(BUNDLE_KIT)
+GOOD = open(f"{work}/Test Kit Script.r").read()
+for what, text, message in [
+    ("valid bundle script", GOOD, None),
+    ("Easy Install adding a bundle", GOOD.replace("addPackages { { 1000 } }", "addPackages { { 2000 } }"),
+     "(profile rule 2)"),
+]:
+    with open(f"{work}/hand.r", "w") as f:
+        f.write(text)
+    subprocess.run([rez, f"{work}/hand.r", "-I", f"{ROOT}/RIncludes", "-o", f"{work}/hand.bin"], check=True)
+    result = subprocess.run([tool, "--check", f"{work}/hand.bin"], capture_output=True, text=True)
+    if message is None:
+        check(result.returncode == 0 and not result.stderr, f"{what} passes: {result.stderr.strip()}")
+    else:
+        check(result.returncode == 2 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
+
+# requires: a file the target must hold before anything is installed, here
+# below System 7 only; unless-present: a file that leaves a package out.
+CONDITION_KIT = """\
+name: Test Kit
+requires:
+  - { name: AppleTalk, folder: system-folder, version: "58.0", before-system: "7.0", message: Run the network installer first. }
+packages:
+  - name: Payload
+    unless-present: [{ name: Open Transport Library, folder: extensions }]
+    files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
+"""
+result = installer_script(CONDITION_KIT)
+check(result.returncode == 0, f"kit with conditions accepted: {result.stderr}")
+res = {(t, i): codec.decode(t, d) for t, i, _, _, d in codec.resources(script)}
+rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
+check(res[("intf", 4000)]["path"] == "special-extn:Open Transport Library"
+      and res[("intf", 4001)]["path"] == "special-macs:AppleTalk", "the two files only looked for")
+clauses = lambda r: [c["clause"] for c in rules[r["id"]]]
+easy = res[("infr", 1)]["sets"]
+check(clauses(easy[0]["rules"][0]) == ["checkAnyAssertion", "checkAnyNonAssertion", "checkAnyNonAssertion", "reportVolError"]
+      and rules[easy[0]["rules"][0]["id"]][3]["text"] == "Run the network installer first.\r",
+      f"Easy Install: the requirement's message first: {clauses(easy[0]['rules'][0])}")
+check(clauses(easy[1]["rules"][0]) == ["checkAnyAssertion", "checkAnyNonAssertion", "checkAnyNonAssertion"]
+      and clauses(easy[1]["rules"][1]) == ["checkAnyAssertion", "addUserDescription"]
+      and "is on the target disk" in rules[easy[1]["rules"][1]["id"]][1]["text"],
+      "the package stops on the requirement, then on the file that leaves it out")
+custom = res[("infr", 766)]["sets"][0]["rules"]
+check(clauses(custom[0])[-1] == "reportVolError" and clauses(custom[1]).count("checkAnyNonAssertion") == 3,
+      "Custom Install: the requirement's message, and the package hidden by the file")
+global_rules = [rules[r["id"]] for r in res[("infr", 765)]["sets"][0]["rules"]]
+check(any(c["clause"] == "checkFileVersion" and c.get("fileSpec") == 4001 for g in global_rules for c in g)
+      and any(c["clause"] == "checkFileVersion" and c.get("fileSpec") == 1 and c.get("version") == "07008000"
+              for g in global_rules for c in g),
+      "framework 765 reads the required file's version, and the System bound")
+result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
+check(result.returncode == 0 and not result.stderr, f"the conditions script passes --check: {result.stderr}")
 
 print("failed" if failures else "all checks passed")
 sys.exit(1 if failures else 0)

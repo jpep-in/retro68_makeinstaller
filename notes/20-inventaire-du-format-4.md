@@ -14,6 +14,7 @@ Les rôles sont résumés d'après le guide. Ce qu'InstallerScript écrit a ét�
 | --- | --- |
 | `name` | nom du disque de distribution, où chaque `infs` désigne sa source (`<nom>:<fichier>`) ; le titre de la fenêtre de l'Installer est le nom du fichier du script, que donnent `-o` ou `SCRIPT` d'`add_installer()` |
 | `packages[]` | un `inpk` par paquet ; ses règles dans `inrl` (`addPackages` pour l'installation standard, `addCustomItems` pour la personnalisée) |
+| `bundles[]`, `easy-install` | un `inpk` visible par ensemble, avec les atomes de ses paquets, et sa fiche ; ses règles `addCustomItems` en tête ; l'installation standard réduite à un ensemble ([note 26](26-ensembles-de-paquets.md)) |
 | `packages[].name` | nom de l'`inpk`, affiché dans la liste de l'installation personnalisée |
 | `packages[].description` | clause `addUserDescription` : texte du cadre de l'installation standard ; à défaut, le nom du paquet |
 | `packages[].restart` | drapeau de redémarrage de l'`inpk` ; posé aussi pour un paquet qui a des `resources` |
@@ -177,3 +178,5 @@ Proposé, rien n'est décidé :
 | 1er novembre 2026 | Fiche d'un paquet prise en charge par l'`inpc` (note 22). |
 | 1er novembre 2026 | `min-system` vérifié par `checkFileVersion` et `reportVolError` ; `insz` étudié, non écrit (note 23). |
 | 2 novembre 2026 | Accessoires de bureau : `invc` d'un `infa`, `inra` par nom, `checkDeskAccessory` (note 25). |
+| 2 novembre 2026 | Ensembles de paquets (note 26). |
+| 2 novembre 2026 | Fichier exigé et fichier qui écarte un paquet (note 27). |

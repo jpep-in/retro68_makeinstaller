@@ -56,7 +56,28 @@ struct KitPackage {
     bool restart = false;
     std::vector<KitFile> files;
     std::vector<KitFile> removals; // source is empty
+    std::vector<KitFile> unlessPresent; // files that leave the package out; source is empty
     std::vector<KitResource> resources;
+    Place place;
+};
+
+// A file that the target disk must hold, at a version or later, before
+// anything is installed.
+struct KitRequirement {
+    KitFile file;                   // source is empty
+    std::uint32_t version = 0;      // as in 'vers'
+    std::uint32_t beforeSystem = 0; // checked only below this System version, 0 for always
+    std::string message;            // MacRoman
+    Place place;
+};
+
+// A named set of packages, listed before them in Custom Install and
+// installed in one click.
+struct KitBundle {
+    std::string name;
+    std::string description;
+    KitAbout about;
+    std::vector<std::size_t> packages; // indexes in Kit::packages
     Place place;
 };
 
@@ -73,6 +94,9 @@ struct Kit {
     KitPicture splash;      // shown when the Installer opens
     KitPicture colorSplash; // shown instead on screens of 16 colors or more
     std::vector<KitPackage> packages;
+    std::vector<KitBundle> bundles;
+    std::vector<KitRequirement> requirements;
+    int easyInstall = -1; // the bundle Easy Install installs, -1 for every package
 };
 
 // Reads a kit and validates it against schema/macinstaller.schema.json,

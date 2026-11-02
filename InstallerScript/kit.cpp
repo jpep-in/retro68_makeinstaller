@@ -4,7 +4,10 @@
 #include "error.h"
 #include "macroman.h"
 
+#include <algorithm>
 #include <cctype>
+#include <map>
+#include <set>
 #include <sstream>
 #include <valijson/adapters/yaml_cpp_adapter.hpp>
 #include <valijson/schema.hpp>
@@ -209,9 +212,58 @@ Kit loadKit(const std::string& path)
         package.restart = p["restart"] && p["restart"].as<bool>();
         package.files = kitFiles(path, p["files"]);
         package.removals = kitFiles(path, p["remove"]);
+        package.unlessPresent = kitFiles(path, p["unless-present"]);
         package.resources = kitResources(path, p["resources"]);
         package.place = placeOf(path, p);
         kit.packages.push_back(package);
+    }
+
+    // Bundles name packages; every name of the Custom Install list is told apart.
+    std::map<std::string, std::size_t> packageIndex;
+    std::set<std::string> listed;
+    for (std::size_t k = 0; k < kit.packages.size(); ++k)
+        if (!listed.insert(kit.packages[k].name).second)
+            packageIndex.erase(kit.packages[k].name); // ambiguous for a bundle
+        else
+            packageIndex[kit.packages[k].name] = k;
+    for (const YAML::Node& b : doc["bundles"]) {
+        KitBundle bundle;
+        bundle.name = macRoman(path, b["name"]);
+        bundle.description = optional(path, b["description"]);
+        bundle.about = kitAbout(path, b["about"]);
+        bundle.place = placeOf(path, b);
+        if (!listed.insert(bundle.name).second)
+            throw Error(where(bundle.place) + "\"" + macRomanToUtf8(bundle.name)
+                        + "\" is already the name of a package or a bundle");
+        for (const YAML::Node& name : b["packages"]) {
+            auto found = packageIndex.find(macRoman(path, name));
+            if (found == packageIndex.end())
+                throw Error(where(placeOf(path, name)) + "no package, or several, is named \""
+                            + name.as<std::string>() + "\"");
+            if (std::find(bundle.packages.begin(), bundle.packages.end(), found->second) != bundle.packages.end())
+                throw Error(where(placeOf(path, name)) + "\"" + name.as<std::string>() + "\" is already in this bundle");
+            bundle.packages.push_back(found->second);
+        }
+        kit.bundles.push_back(bundle);
+    }
+    for (const YAML::Node& r : doc["requires"]) {
+        KitRequirement requirement;
+        requirement.place = placeOf(path, r);
+        requirement.file = {macRoman(path, r["name"]), "", r["folder"].as<std::string>(), optional(path, r["path"]),
+                            requirement.place};
+        requirement.version = versVersion(r["version"].as<std::string>());
+        if (r["before-system"])
+            requirement.beforeSystem = versVersion(r["before-system"].as<std::string>());
+        requirement.message = macRoman(path, r["message"]);
+        kit.requirements.push_back(requirement);
+    }
+    if (const YAML::Node easy = doc["easy-install"]) {
+        const std::string name = macRoman(path, easy);
+        for (std::size_t k = 0; k < kit.bundles.size(); ++k)
+            if (kit.bundles[k].name == name)
+                kit.easyInstall = static_cast<int>(k);
+        if (kit.easyInstall < 0)
+            throw Error(where(placeOf(path, easy)) + "no bundle is named \"" + easy.as<std::string>() + "\"");
     }
     return kit;
 }

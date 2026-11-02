@@ -48,6 +48,11 @@ constexpr std::uint32_t kSystem7 = 0x07000000; // the first System with an Apple
 constexpr int kSystem6Package = 1500;   // 'inpk' of its package for System 6, beside 1000 + package index
 constexpr int kDeskAccessoryAtom = 3000; // 'inra', and 'invc' with its 'infn'
 constexpr int kDeskAccessoryRule = 3500; // 'infn' of checkDeskAccessory; its 'inrf's from here, three each
+// IDs of a bundle's resources: ID + index of the bundle.
+constexpr int kBundle = 2000;        // 'inpk', and its 'inpc' and 'TEXT'
+constexpr int kSystem6Bundle = 2500; // 'inpk' of a bundle with a desk accessory, for System 6
+constexpr int kBundleIcon = 1536;    // its icon family; packages' start at 1024
+constexpr int kProbe = 4000;         // 'intf' of a file that is only looked for: unless-present, requires
 
 std::string hex(std::uint32_t value)
 {
@@ -323,9 +328,20 @@ public:
         writeSources();
         if (!resources.empty() || !deskAccessories.empty() || checksSystem())
             resource("intf", kSystemSpec) << "{ format0 { 0, 'zsys', 'MACS', 0, \"special-macs:System\" } };\n";
+        for (const KitPackage& package : kit.packages)
+            for (const KitFile& f : package.unlessPresent)
+                probe(f);
+        for (const KitRequirement& q : kit.requirements)
+            probe(q.file);
+        if (!probes.empty())
+            r << "\n/* Files that are only looked for on the target disk. */\n";
+        for (const auto& [id, path] : probes)
+            resource("intf", id) << "{ format0 { 0, 0, 0, 0, " << quoted(path) << " } };\n";
         std::size_t next = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p)
             next = writePackage(static_cast<int>(p), next);
+        for (std::size_t b = 0; b < kit.bundles.size(); ++b)
+            writeBundle(static_cast<int>(b));
         writeFunctions();
         writeRules();
         writeSplash();
@@ -342,7 +358,15 @@ private:
     std::vector<Target> targets;
     std::vector<ResourceTarget> resources;
     std::vector<DeskAccessory> deskAccessories;
+    // Per package, its 'inpk' parts and size, as written; for a desk
+    // accessory, also those of its package for System 6.
+    struct Contents {
+        std::string parts, size, system6Parts, system6Size;
+        bool restart = false;
+    };
+    std::vector<Contents> contents;
     std::map<std::string, int> targetLines;
+    std::map<int, std::string> probes; // 'intf' ID -> path, of the files only looked for
     std::set<std::string> sourceNames, targetNames;
     int nextRule = 1000, nextAssertion = 1000;
     std::ostringstream r;
@@ -377,6 +401,41 @@ private:
             throw Error(where(f.place) + "\"" + macRomanToUtf8(t.path) + "\" is already installed or removed on line "
                         + std::to_string(first->second));
         targets.push_back(t);
+    }
+
+    // The 'intf' of a file that the script only looks for, written once per path.
+    int probe(const KitFile& f)
+    {
+        const std::string path = targetPath(f);
+        for (const auto& [id, known] : probes)
+            if (folded(known) == folded(path))
+                return id;
+        const int id = kProbe + static_cast<int>(probes.size());
+        probes[id] = path;
+        return id;
+    }
+
+    // The assertion that file F, only looked for, is on the target disk.
+    std::string present(const KitFile& f) { return "kProbe" + std::to_string(probe(f)) + "Present"; }
+
+    // The conditions under which requirement K is not met on the target disk:
+    // there is a System, older than its before-system bound if it has one,
+    // and the file is missing or older.
+    std::vector<std::string> requirementMissing(std::size_t k) const
+    {
+        const KitRequirement& q = kit.requirements[k];
+        std::vector<std::string> clauses = {"checkAnyAssertion { { kTargetSystem } }"};
+        if (q.beforeSystem)
+            clauses.push_back("checkAnyNonAssertion { { kTargetSystemFrom" + hex(q.beforeSystem).substr(2) + " } }");
+        clauses.push_back("checkAnyNonAssertion { { kRequirement" + std::to_string(k) + "Met } }");
+        return clauses;
+    }
+
+    std::vector<std::string> requirementError(std::size_t k) const
+    {
+        std::vector<std::string> clauses = requirementMissing(k);
+        clauses.push_back("reportVolError { " + quoted(kit.requirements[k].message + "\r") + " }");
+        return clauses;
     }
 
     // Makes the file targets[TARGET] a desk accessory when its source holds one.
@@ -568,11 +627,46 @@ private:
         resource("inpk", 1000 + index) << "{\n"
           << "    showsOnCustom" << (restart ? "" : " | dontForceRestart") << ", " << (about ? 1000 + index : 0) << ", "
           << (size.empty() ? "0" : size) << ",\n    " << quoted(p.name) << ", { " << parts << " } };\n";
+        contents.push_back({parts, size.empty() ? "0" : size, "", "", restart});
         if (const DeskAccessory* d = deskAccessoryOfPackage(index))
             writeSystem6Package(*d, about);
         if (about)
-            writeAbout(index);
+            writeAbout(p.about, 1000 + index, 1024 + index);
         return end;
+    }
+
+    // A bundle: the parts of its packages in one package, listed in Custom
+    // Install. With a desk accessory, written twice, as that package is.
+    void writeBundle(int index)
+    {
+        const KitBundle& b = kit.bundles[index];
+        r << "\n/* Bundle \"" << macRomanToUtf8(b.name) << "\" */\n";
+        const bool about = !b.about.text.empty();
+        auto write = [&](int id, bool system6) {
+            std::string parts, size;
+            bool restart = system6;
+            for (std::size_t p : b.packages) {
+                const Contents& c = contents[p];
+                const bool variant = system6 && deskAccessoryOfPackage(p);
+                parts += (parts.empty() ? "" : "; ") + (variant ? c.system6Parts : c.parts);
+                size += (size.empty() ? "" : " + ") + (variant ? c.system6Size : c.size);
+                restart = restart || c.restart;
+            }
+            resource("inpk", id) << "{\n"
+              << "    showsOnCustom" << (restart ? "" : " | dontForceRestart") << ", " << (about ? kBundle + index : 0)
+              << ", " << size << ",\n    " << quoted(b.name) << ", { " << parts << " } };\n";
+        };
+        write(kBundle + index, false);
+        if (bundleHasDeskAccessory(index))
+            write(kSystem6Bundle + index, true);
+        if (about)
+            writeAbout(b.about, kBundle + index, kBundleIcon + index);
+    }
+
+    bool bundleHasDeskAccessory(int index) const
+    {
+        const KitBundle& b = kit.bundles[index];
+        return std::any_of(b.packages.begin(), b.packages.end(), [&](std::size_t p) { return deskAccessoryOfPackage(p); });
     }
 
     // The package of desk accessory D for a System before 7: its 'DRVR',
@@ -595,15 +689,16 @@ private:
         resource("inpk", kSystem6Package + index) << "{\n"
           << "    showsOnCustom, " << (about ? 1000 + index : 0) << ", " << sizes << ",\n    "
           << quoted(kit.packages[index].name) << ", { 'inra', " << atom << " } };\n";
+        contents[index].system6Parts = "'inra', " + std::to_string(atom);
+        contents[index].system6Size = sizes;
     }
 
-    // The information window of package INDEX: its 'inpc', the 'TEXT' it
-    // names, and the icon family copied from the kit's source, if any. The
-    // Installer looks for icons of ID 1024 or more.
-    void writeAbout(int index)
+    // An information window: its 'inpc' and the 'TEXT' it names, both of ID
+    // ID, and the icon family copied from the kit's source, if any, at ICON.
+    // The Installer looks for icons of ID 1024 or more.
+    void writeAbout(const KitAbout& a, int id, int iconID)
     {
-        const KitAbout& a = kit.packages[index].about;
-        const int id = 1000 + index, icon = a.iconSource.empty() ? 0 : 1024 + index;
+        const int icon = a.iconSource.empty() ? 0 : iconID;
         resource("inpc", id) << "{ format1 { " << hex(a.date) << ", " << hex(a.version) << ", " << a.memory << ", "
           << icon << ", " << id << " } };\n";
         out.resources.push_back({code("TEXT"), id});
@@ -783,7 +878,7 @@ private:
     // Whether the script needs the fact that the target disk has a System.
     bool checksSystem() const
     {
-        if (kit.minSystemVersion)
+        if (kit.minSystemVersion || !kit.requirements.empty())
             return true;
         for (std::size_t p = 0; p < kit.packages.size(); ++p)
             if (needsSystem(p))
@@ -849,6 +944,30 @@ private:
                 global.push_back(rule({guard, "checkFileVersion { " + system + ", " + hex(kSystem7) + " }",
                                        "addAssertion { { kTargetSystem7 } }"}));
             }
+            // The System bounds of the requirements, once each.
+            std::set<std::uint32_t> bounds;
+            for (const KitRequirement& q : kit.requirements)
+                if (q.beforeSystem && bounds.insert(q.beforeSystem).second) {
+                    const std::string fact = "kTargetSystemFrom" + hex(q.beforeSystem).substr(2);
+                    r << "#define " << fact << " " << nextAssertion++ << "\n";
+                    global.push_back(rule({guard, "checkFileVersion { " + system + ", " + hex(q.beforeSystem) + " }",
+                                           "addAssertion { { " + fact + " } }"}));
+                }
+        }
+        // Files only looked for: present, and for a requirement, at its version or later.
+        for (const auto& [id, path] : probes) {
+            const std::string spec = std::to_string(id), fact = "kProbe" + spec + "Present";
+            r << "#define " << fact << " " << nextAssertion++ << "\n";
+            global.push_back(rule({"checkFileDataForkExists { " + spec + " }", "addAssertion { { " + fact + " } }"}));
+            global.push_back(rule({"checkFileRsrcForkExists { " + spec + " }", "addAssertion { { " + fact + " } }"}));
+        }
+        for (std::size_t k = 0; k < kit.requirements.size(); ++k) {
+            const std::string spec = std::to_string(probe(kit.requirements[k].file)),
+                              fact = "kRequirement" + std::to_string(k) + "Met";
+            r << "#define " << fact << " " << nextAssertion++ << "\n";
+            global.push_back(rule({"checkFileRsrcForkExists { " + spec + " }",
+                                   "checkFileVersion { " + spec + ", " + hex(kit.requirements[k].version) + " }",
+                                   "addAssertion { { " + fact + " } }"}));
         }
         for (std::size_t k = 0; k < targets.size(); ++k) {
             const Target& t = targets[k];
@@ -897,22 +1016,39 @@ private:
              "   of a disk that has none, if one of its files is there without a version, if one of its resources is unreadable, if another\n"
              "   resource holds its ID, if all are up to date, or if a resource\n"
              "   replaced by name is newer. A desk accessory's package is the one for\n"
-             "   System 7 on a target with System 7 or later, else the one for System 6. */\n";
+             "   System 7 on a target with System 7 or later, else the one for System 6.\n"
+             "   With an easy-install bundle, only its packages, after its description. */\n";
         std::vector<std::vector<int>> easy;
-        // A System too old for the kit: its message alone, and no package.
+        // A System too old for the kit, or a requirement not met: its message alone, and no package.
         if (kit.minSystemVersion)
             easy.push_back({rule(systemError())});
+        for (std::size_t k = 0; k < kit.requirements.size(); ++k)
+            easy.push_back({rule(requirementError(k))});
+        const KitBundle* easyBundle = kit.easyInstall < 0 ? nullptr : &kit.bundles[kit.easyInstall];
+        if (easyBundle && !easyBundle->description.empty())
+            easy.push_back({rule({text(easyBundle->description, easyBundle->place)})});
         std::size_t first = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p) {
             const KitPackage& package = kit.packages[p];
             const std::size_t end = first + package.files.size();
+            if (easyBundle && std::find(easyBundle->packages.begin(), easyBundle->packages.end(), p)
+                                  == easyBundle->packages.end()) {
+                first = end + package.removals.size();
+                continue;
+            }
             std::vector<int> set;
             if (kit.minSystemVersion)
                 set.push_back(rule(systemTooOld()));
+            for (std::size_t k = 0; k < kit.requirements.size(); ++k)
+                set.push_back(rule(requirementMissing(k)));
             if (needsSystem(p))
                 set.push_back(rule({"checkAnyNonAssertion { { kTargetSystem } }",
                                     text(package.name + " goes in the System Folder, which the target disk lacks: "
                                              + package.name + " is left out.",
+                                         package.place)}));
+            for (const KitFile& f : package.unlessPresent)
+                set.push_back(rule({"checkAnyAssertion { { " + present(f) + " } }",
+                                    text(package.name + " is left out: " + f.name + " is on the target disk.",
                                          package.place)}));
             std::vector<std::string> upToDate, newerByName;
             for (std::size_t k = first; k < end; ++k) {
@@ -971,10 +1107,15 @@ private:
              "   files is newer on the target disk, or there without a version, or one\n"
              "   of its resources is newer, unreadable, or its ID holds another, or it\n"
              "   goes in the System Folder of a disk that has none. For a desk accessory,\n"
-             "   one of its two packages, as the target's System wants. */\n";
+             "   one of its two packages, as the target's System wants. A bundle comes\n"
+             "   first, listed unless one of its packages would not be. */\n";
         std::vector<int> custom;
         if (kit.minSystemVersion)
             custom.push_back(rule(systemError()));
+        for (std::size_t k = 0; k < kit.requirements.size(); ++k)
+            custom.push_back(rule(requirementError(k)));
+        // Each package's conditions, but the one on the target's System 7.
+        std::vector<std::vector<std::string>> conditions;
         first = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p) {
             const KitPackage& package = kit.packages[p];
@@ -994,18 +1135,36 @@ private:
                 if (t.package == p)
                     for (const char* fact : {"Newer", "Unreadable", "Taken"})
                         clauses.push_back("checkAnyNonAssertion { { " + t.prefix + fact + " } }");
-            if (deskAccessoryOfPackage(p)) {
-                // One package or the other, as the target's System wants.
-                std::vector<std::string> system6 = clauses;
-                clauses.push_back("checkAnyAssertion { { kTargetSystem7 } }");
-                system6.push_back("checkAnyNonAssertion { { kTargetSystem7 } }");
-                system6.push_back("addCustomItems { { " + std::to_string(kSystem6Package + p) + " } }");
-                custom.push_back(rule(system6));
-            }
-            clauses.push_back("addCustomItems { { " + std::to_string(1000 + p) + " } }");
-            custom.push_back(rule(clauses));
+            for (const KitFile& f : package.unlessPresent)
+                clauses.push_back("checkAnyNonAssertion { { " + present(f) + " } }");
+            conditions.push_back(clauses);
             first += package.files.size() + package.removals.size();
         }
+        // Lists package ID under CLAUSES; with a desk accessory, ID or its
+        // variant for System 6, as the target's System wants.
+        auto list = [&](std::vector<std::string> clauses, int id, int system6) {
+            if (system6) {
+                std::vector<std::string> before7 = clauses;
+                clauses.push_back("checkAnyAssertion { { kTargetSystem7 } }");
+                before7.push_back("checkAnyNonAssertion { { kTargetSystem7 } }");
+                before7.push_back("addCustomItems { { " + std::to_string(system6) + " } }");
+                custom.push_back(rule(before7));
+            }
+            clauses.push_back("addCustomItems { { " + std::to_string(id) + " } }");
+            custom.push_back(rule(clauses));
+        };
+        for (std::size_t b = 0; b < kit.bundles.size(); ++b) {
+            std::vector<std::string> clauses;
+            for (std::size_t p : kit.bundles[b].packages)
+                for (const std::string& clause : conditions[p])
+                    if (std::find(clauses.begin(), clauses.end(), clause) == clauses.end())
+                        clauses.push_back(clause);
+            list(clauses, kBundle + static_cast<int>(b),
+                 bundleHasDeskAccessory(static_cast<int>(b)) ? kSystem6Bundle + static_cast<int>(b) : 0);
+        }
+        for (std::size_t p = 0; p < kit.packages.size(); ++p)
+            list(conditions[p], 1000 + static_cast<int>(p),
+                 deskAccessoryOfPackage(p) ? kSystem6Package + static_cast<int>(p) : 0);
         framework(766, "pickAll", {custom});
     }
 };
