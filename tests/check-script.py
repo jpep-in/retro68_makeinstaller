@@ -383,5 +383,115 @@ for what, text, message in [
     else:
         check(result.returncode == 2 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
 
+# Desk accessories: one whose version is text in a resource its 'DRVR'
+# owns, as "v1.2", one with an owned 'vers', and faulty ones. A desk
+# accessory 'DRVR' 12 owns the IDs from -16000 to -15969.
+DA_HEADER = "0400 0000 016A 0000 0000 0000 0000 0000 0000"
+
+
+def desk_accessory(name, resources):
+    """MacBinary desk accessory file of the 'DRVR's and other resources given in Rez."""
+    with open(f"{work}/{name}.r", "w") as f:
+        f.write(resources)
+    subprocess.run([rez, f"{work}/{name}.r", "-o", f"{work}/{name}.bin", "-t", "dfil", "-c", "DMOV"], check=True)
+
+
+def driver(label, id=12):
+    text = label.encode("mac_roman").hex()
+    return (f"data 'DRVR' ({id}, \"\\0x00{label}\", purgeable) {{ $\"{DA_HEADER} {len(label) + 1:02X}00 {text} 0000\" }};\n")
+
+
+VERS12 = "data 'vers' (1) { $\"0120 8000 0000 0331 2E32 0331 2E32\" };\n"
+desk_accessory("Text", driver("Text DA") + VERS12 + "data 'STR ' (-16000) { $\"09\" \"v1.2\\0x0DText\" };\n"
+               + "data 'FREF' (128) { $\"6466 696C 0000 00\" };\n")
+desk_accessory("Owned", driver("Vers DA") + "data 'vers' (-15999) { $\"0300 8000 0000 0333 2E30 0333 2E30\" };\n")
+desk_accessory("Twice", driver("Twice DA") + VERS12 + "data 'STR ' (-16000) { $\"0B\" \"1.2 and 1.2\" };\n")
+desk_accessory("Bare", driver("Bare DA"))
+desk_accessory("Pair", driver("One DA") + driver("Two DA", 13))
+DA_KIT = """\
+name: Test Kit
+packages:
+  - name: Text DA
+    files: [{ name: Text DA, source: Text.bin, folder: apple-menu-items }]
+  - name: Vers DA
+    files: [{ name: Vers DA, source: Owned.bin, folder: apple-menu-items }]
+"""
+result = installer_script(DA_KIT)
+check(result.returncode == 0 and not result.stderr, f"desk accessory kit accepted, without warning: {result.stderr}")
+res = {(t, i): codec.decode(t, d) for t, i, _, _, d in codec.resources(script)}
+raw_res = {(t, i): d for t, i, _, _, d in codec.resources(script)}
+check(res[("intf", 1000)]["path"] == "special-amnu:Text DA" and res[("infa", 1000)]["sourceVersion"] == "01208000"
+      and res[("infa", 1000)]["versionCompare"] == 3000, "System 7: the file in Apple Menu Items, compared by its 'invc'")
+check(res[("infa", 1001)]["sourceVersion"] == "03008000" and res[("infa", 1001)]["versionCompare"] == 3001,
+      "the version of an owned 'vers'")
+da = res[("inra", 3000)]
+check(da["flags"] == 0x60C0 and da["target"] == 1 and da["type"] == "DRVR" and da["targetID"] == 0
+      and da["name"] == "\0Text DA" and da["parts"][0]["source"] == 1000 and da["parts"][0]["id"] == 12
+      and da["sourceVersion"] == "01208000" and da["versionCompare"] == 3000,
+      f"System 6: the 'DRVR' by name, given a free ID, the old one deleted: {da}")
+check(res[("inpk", 1000)]["parts"] == [{"type": "infa", "id": 1000}] and res[("inpk", 1000)]["flags"] == 0xA000
+      and res[("inpk", 1500)]["parts"] == [{"type": "inra", "id": 3000}] and res[("inpk", 1500)]["flags"] == 0x8000,
+      "two packages per desk accessory, the one for System 6 forcing a restart")
+check([(res[("invc", i)]["codeID"]) for i in (3000, 3001)] == [3000, 3001]
+      and [(res[("inrf", i)]["codeID"], res[("inrf", i)]["refCon"]) for i in range(3500, 3506)]
+      == [(3500, 1), (3500, 2), (3500, 3), (3501, 1), (3501, 2), (3501, 3)],
+      "per desk accessory, a version function and three questions to its rule function")
+for code, block in [(3000, "01208000" + b"STR ".hex() + "0000" + "0002" + "0004"),
+                    (3500, "01208000" + b"STR ".hex() + "0000" + "0002" + "0004"),
+                    (3001, "03008000" + b"vers".hex() + "0001" + "0000" + "0003")]:
+    data = raw_res[("infn", code)]
+    at = data.find(b"MIda")
+    check(at >= 0 and data[at + 4:at + 18].hex() == block
+          and data[at + 18:at + 27] == b"\x08\0" + (b"Text DA" if code != 3001 else b"Vers DA"),
+          f"'infn' {code}: where the version is, and the desk accessory's name")
+check([len(s["rules"]) for s in res[("infr", 765)]["sets"]] == [8],
+      "framework 765: the target's System, whether it is 7, three facts per desk accessory")
+check([len(s["rules"]) for s in res[("infr", 1)]["sets"]] == [5, 5],
+      "Easy Install: no System, unreadable, up to date, the package for System 7, else the one for System 6")
+rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
+custom = [[c["clause"] for c in rules[r["id"]]] for r in res[("infr", 766)]["sets"][0]["rules"]]
+check(custom[:2] == [["checkAnyAssertion"] + ["checkAnyNonAssertion"] * 3 + ["addCustomItems"],
+                     ["checkAnyAssertion"] + ["checkAnyNonAssertion"] * 2 + ["checkAnyAssertion", "addCustomItems"]],
+      f"Custom Install lists one of the two packages: {custom[:2]}")
+result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
+check(result.returncode == 0 and not result.stderr, f"the desk accessory script passes --check: {result.stderr}")
+
+for what, source, message in [("version written twice", "Twice.bin", "is written 2 times"),
+                              ("no version", "Bare.bin", "no version found")]:
+    result = installer_script(f"name: Test Kit\npackages:\n  - name: P\n"
+                              f"    files: [{{ name: DA, source: {source}, folder: apple-menu-items }}]\n")
+    check(result.returncode == 0 and message in result.stderr and "installed only where it is absent" in result.stderr,
+          f"{what}: a warning: {result.stderr.strip()}")
+for what, files, message in [
+    ("desk accessory with another file", "{ name: DA, source: Text.bin, folder: apple-menu-items },"
+                                         " { name: Payload, source: Payload.bin, folder: target-disk }",
+     "goes in a package of its own"),
+    ("two desk accessories in a file", "{ name: DA, source: Pair.bin, folder: apple-menu-items }",
+     "holds several desk accessories"),
+]:
+    result = installer_script(f"name: Test Kit\npackages:\n  - name: P\n    files: [{files}]\n")
+    check(result.returncode == 3 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
+
+installer_script(DA_KIT)
+GOOD = open(f"{work}/Test Kit Script.r").read()
+for what, text, message in [
+    ("valid desk accessory script", GOOD, None),
+    ("atoms that compare another version", GOOD.replace("kTextDADAVersion, 3000, 0,", "0x01208001, 3000, 0,"),
+     "(profile rule 4)"),
+    ("version function of other code", GOOD.replace("resource 'invc' (3000) { 'infn', 3000,",
+                                                    "resource 'invc' (3000) { 'infn', 3500,"),
+     "not one of this tool's version functions"),
+    ("unknown question", GOOD.replace("resource 'inrf' (3500) { 'infn', 3500, 1,",
+                                      "resource 'inrf' (3500) { 'infn', 3500, 4,"), "question 4 is unknown"),
+]:
+    with open(f"{work}/hand.r", "w") as f:
+        f.write(text)
+    subprocess.run([rez, f"{work}/hand.r", "-I", f"{ROOT}/RIncludes", "-o", f"{work}/hand.bin"], check=True)
+    result = subprocess.run([tool, "--check", f"{work}/hand.bin"], capture_output=True, text=True)
+    if message is None:
+        check(result.returncode == 0 and not result.stderr, f"{what} passes: {result.stderr.strip()}")
+    else:
+        check(result.returncode == 2 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
+
 print("failed" if failures else "all checks passed")
 sys.exit(1 if failures else 0)

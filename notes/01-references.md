@@ -26,6 +26,7 @@ Les deux kits ont été téléchargés le 30 octobre 2026 par [prototypes/discma
 - [Snow](https://github.com/twvd/snow), émulateur du banc, par `snow-runner` du dépôt Mamba.
 - [Mini vMac](https://www.gryphel.com/c/minivmac/start.html) : image de System 6.0.8 du banc.
 - [discmaster.textfiles.com](https://discmaster.textfiles.com/) : archive des CD de développement d'Apple.
+- [Wi-Fi DA](https://amendhub.com/jcs/wifi_da), accessoire de bureau du BlueSCSI par joshua stein, licence ISC : composant du kit de Mamba, et l'un des deux accessoires de la [note 25](25-accessoires-de-bureau.md).
 
 ## Supports de l'utilisateur
 
@@ -36,3 +37,4 @@ Fichiers tirés des supports personnels de l'utilisateur, jamais publiés : scri
 | Date | Révision |
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
+| 2 novembre 2026 | Wi-Fi DA ajouté (note 25). |

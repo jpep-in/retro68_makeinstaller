@@ -49,7 +49,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS schema/macinstall
 # each entry point of functions/ into flat code, built into InstallerScript.
 set(function_sources)
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/functions")
-foreach(entry driverVersion headerVersion checkResource)
+foreach(entry driverVersion headerVersion checkResource deskAccessoryVersion checkDeskAccessory)
     set(flat "${CMAKE_CURRENT_BINARY_DIR}/functions/${entry}.flt")
     string(SUBSTRING "${entry}" 0 1 first)
     string(TOUPPER "${first}" first)

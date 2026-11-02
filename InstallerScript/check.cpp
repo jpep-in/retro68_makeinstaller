@@ -2,8 +2,9 @@
 // The script is parsed into what the checks need: the references of each
 // resource, the flags and versions of file and resource atoms, the clauses
 // of rules, the code of the functions. Only the resource types and clauses
-// of profiles P1 and P2, the splash screens and the package comments are
-// known; anything else is refused as outside the profile.
+// of profiles P1 and P2, desk accessories, the splash screens and the
+// package comments are known; anything else is refused as outside the
+// profile.
 #include "check.h"
 
 #include "error.h"
@@ -125,6 +126,7 @@ struct Atom {
     std::int16_t target = 0;
     std::vector<std::int16_t> sources;
     std::uint32_t version = 0;
+    std::int16_t versionCompare = 0; // 'invc', 0 for the 'vers' 1 of the target
 };
 
 // A resource atom: the resource it puts in or takes from its target file.
@@ -132,7 +134,6 @@ struct ResourceAtom : Atom {
     std::uint32_t type = 0;
     std::int16_t id = 0;
     std::string name;
-    std::int16_t versionCompare = 0;
 };
 
 struct Package {
@@ -188,9 +189,9 @@ Atom atom(Fields& f)
         f.skip(8); // fork sizes
     }
     a.version = f.get(4);
-    const int versionCompare = f.id(), extender = f.id();
-    if (versionCompare || extender)
-        f.fail("an 'invc' or an 'inex', outside profile P1");
+    a.versionCompare = f.id(); // checked against desk accessories later
+    if (f.id())
+        f.fail("an 'inex', outside profile P1");
     f.string();
     f.end();
     return a;
@@ -419,6 +420,16 @@ int versionPlace(const Script& s, int id)
     return 0;
 }
 
+// What the code of 'invc' ID looks for, when it is a copy of this tool's
+// deskAccessoryVersion.
+std::optional<DeskAccessoryCheck> deskAccessoryVersion(const Script& s, int id)
+{
+    auto fn = s.versionFunctions.find(id);
+    if (fn == s.versionFunctions.end() || fn->second.codeType != kInfn || !s.code.count(fn->second.codeID))
+        return std::nullopt;
+    return readDeskAccessoryCheck(kDeskAccessoryVersionCode, s.code.at(fn->second.codeID));
+}
+
 } // namespace
 
 std::vector<SourceSpec> readSourceSpecs(const std::vector<Resource>& script)
@@ -475,6 +486,9 @@ CheckResult checkScript(const std::vector<Resource>& resources,
     for (const auto& [id, a] : s.atoms) {
         if (!s.targets.count(a.target))
             error(name(kInfa, id) + ": its target " + name(kIntf, a.target) + " is missing");
+        if (a.versionCompare && !deskAccessoryVersion(s, a.versionCompare))
+            error(name(kInfa, id) + ": its " + name(kInvc, a.versionCompare)
+                  + " is not this tool's version function of a desk accessory, outside profile P1");
         for (int source : a.sources)
             if (!s.sources.count(source))
                 error(name(kInfa, id) + ": its source " + name(kInfs, source) + " is missing");
@@ -494,25 +508,34 @@ CheckResult checkScript(const std::vector<Resource>& resources,
             continue;
         if (a.sources.empty())
             error(name(kInra, id) + ": copies a resource but has no source");
-        if (!(a.flags & kLeaveAloneIfNewer) || !versionPlace(s, a.versionCompare))
+        if (!(a.flags & kLeaveAloneIfNewer)
+            || (!versionPlace(s, a.versionCompare) && !deskAccessoryVersion(s, a.versionCompare)))
             error(name(kInra, id) + ": copies a resource without comparing its version through this tool's "
                   "'invc' functions, outside profile P2");
     }
     for (const auto& [id, fn] : s.versionFunctions)
-        if (!versionPlace(s, id))
+        if (!versionPlace(s, id) && !deskAccessoryVersion(s, id))
             error(name(kInvc, id) + ": its code is not one of this tool's version functions");
     std::map<int, ResourceCheck> checks; // 'inrf' -> what its copy of checkResource tests
+    std::map<int, DeskAccessoryCheck> deskAccessories; // 'inrf' -> what its copy of checkDeskAccessory looks for
     for (const auto& [id, fn] : s.ruleFunctions) {
         auto bytes = s.code.find(fn.codeID);
-        std::optional<ResourceCheck> check;
-        if (fn.codeType == kInfn && bytes != s.code.end())
-            check = readResourceCheck(bytes->second);
-        if (!check)
-            error(name(kInrf, id) + ": its code is not a copy of this tool's checkResource");
-        else if (fn.refCon < 1 || fn.refCon > 4)
-            error(name(kInrf, id) + ": question " + std::to_string(fn.refCon) + " is unknown to checkResource");
-        else
-            checks[id] = *check;
+        if (fn.codeType != kInfn || bytes == s.code.end()) {
+            error(name(kInrf, id) + ": its code is not one of this tool's rule functions");
+        } else if (auto check = readResourceCheck(bytes->second)) {
+            if (fn.refCon < 1 || fn.refCon > 4)
+                error(name(kInrf, id) + ": question " + std::to_string(fn.refCon) + " is unknown to checkResource");
+            else
+                checks[id] = *check;
+        } else if (auto deskAccessory = readDeskAccessoryCheck(kCheckDeskAccessoryCode, bytes->second)) {
+            if (fn.refCon < 1 || fn.refCon > 3)
+                error(name(kInrf, id) + ": question " + std::to_string(fn.refCon)
+                      + " is unknown to checkDeskAccessory");
+            else
+                deskAccessories[id] = *deskAccessory;
+        } else {
+            error(name(kInrf, id) + ": its code is not one of this tool's rule functions");
+        }
     }
 
     for (const auto& [id, c] : s.packageComments) {
@@ -595,6 +618,24 @@ CheckResult checkScript(const std::vector<Resource>& resources,
         if (!matched)
             error(name(kInrf, id) + ": checks " + name(check.type, check.id) + " version " + version(check.version)
                   + ", which no resource atom copies and compares so (profile rule 4)");
+    }
+
+    // The same for a desk accessory: checkDeskAccessory looks for what the
+    // 'invc' of a copying atom reads, against the version that atom compares.
+    for (const auto& [id, looked] : deskAccessories) {
+        const DeskAccessoryCheck& check = looked;
+        bool matched = false;
+        auto compares = [&](const Atom& a) {
+            const auto read = deskAccessoryVersion(s, a.versionCompare);
+            return (a.flags & kCopy) && read && *read == check && a.version == check.version;
+        };
+        for (const auto& [atomID, a] : s.atoms)
+            matched = matched || compares(a);
+        for (const auto& [atomID, a] : s.resourceAtoms)
+            matched = matched || compares(a);
+        if (!matched)
+            error(name(kInrf, id) + ": checks a desk accessory at version " + version(check.version)
+                  + ", which no atom copies and compares so (profile rule 4)");
     }
 
     std::set<int> framed;

@@ -7,6 +7,13 @@
 // resources, then the Easy Install framework (1) and the Custom Install
 // framework (766) decide on the package from those facts. The splash
 // screens, when the kit has them, are PICT resources.
+//
+// A desk accessory goes where the System of the target disk wants it: its
+// file in the Apple Menu Items folder from System 7 on, its 'DRVR' and the
+// resources it owns in the System file before; the Installer does not tell
+// them apart by itself. Its package is written twice, once per System, and
+// the rules pick one. Its version is read in one of the resources its
+// 'DRVR' owns, which follow it into the System file.
 #include "script.h"
 
 #include "error.h"
@@ -34,8 +41,13 @@ constexpr std::uint32_t code(const char (&text)[5])
            | std::uint32_t(std::uint8_t(text[2])) << 8 | std::uint8_t(text[3]);
 }
 
-constexpr std::uint32_t kVers = code("vers");
+constexpr std::uint32_t kVers = code("vers"), kDrvr = code("DRVR");
 constexpr int kSystemSpec = 1; // the 'intf' of the System file
+constexpr std::uint32_t kSystem7 = 0x07000000; // the first System with an Apple Menu Items folder
+// IDs of a desk accessory's resources: ID + index of the desk accessory.
+constexpr int kSystem6Package = 1500;   // 'inpk' of its package for System 6, beside 1000 + package index
+constexpr int kDeskAccessoryAtom = 3000; // 'inra', and 'invc' with its 'infn'
+constexpr int kDeskAccessoryRule = 3500; // 'infn' of checkDeskAccessory; its 'inrf's from here, three each
 
 std::string hex(std::uint32_t value)
 {
@@ -173,6 +185,102 @@ struct ResourceTarget {
     int id = 0;
 };
 
+// A desk accessory: a file for the Apple Menu Items folder whose source
+// holds one 'DRVR', named with a null byte first, as desk accessories are.
+// It is alone in its package.
+struct DeskAccessory {
+    std::size_t target = 0;  // its file, in targets
+    std::size_t package = 0;
+    DeskAccessoryCheck check;
+    std::int16_t driverID = 0;
+    std::uint8_t attributes = 0;
+    std::size_t size = 0, ownedSize = 0; // of the 'DRVR' and the resources it owns
+    std::string prefix;      // of its #define and assertion names
+    std::string label;       // in messages: its name without the null byte
+    int index = 0;
+};
+
+// The 'DRVR' of a desk accessory in FORK, or null when there is none.
+// Throws Error when there are several.
+const Resource* deskAccessoryDriver(const std::vector<Resource>& fork, const Place& place, const std::string& source)
+{
+    const Resource* found = nullptr;
+    for (const Resource& r : fork) {
+        if (r.type != kDrvr || r.name.empty() || r.name[0] != '\0')
+            continue;
+        if (found)
+            throw Error(where(place) + source + " holds several desk accessories; put each in a file of its own");
+        found = &r;
+    }
+    if (found && firstOwnedID(kDrvr, found->id) == -1)
+        throw Error(where(place) + source + ": the desk accessory's 'DRVR' " + std::to_string(found->id)
+                    + " is outside IDs 0 to 63, so it can own no resource");
+    return found;
+}
+
+// Where the desk accessory of FORK, whose 'DRVR' is DRIVER, holds its
+// version, among the resources the 'DRVR' owns: an owned 'vers', else the
+// short version of the file's 'vers' 1 written once as text, as in "v1.4".
+// Leaves CHECK.place at none, with a warning, when neither is found.
+void locateVersion(const std::vector<Resource>& fork, const Resource& driver, DeskAccessoryCheck& check,
+                   const Place& place, const std::string& source, std::vector<std::string>& warnings)
+{
+    const int first = firstOwnedID(kDrvr, driver.id);
+    auto owned = [&](const Resource& r) { return r.id >= first && r.id < first + 32; };
+    std::vector<const Resource*> versions;
+    for (const Resource& r : fork)
+        if (r.type == kVers && owned(r) && r.data.size() >= 4)
+            versions.push_back(&r);
+    if (versions.size() == 1) {
+        const std::vector<std::uint8_t>& d = versions[0]->data;
+        check.place = VersionPlace::ownedVers;
+        check.ownedType = kVers;
+        check.ownedIndex = static_cast<std::int16_t>(versions[0]->id - first);
+        check.version = std::uint32_t(d[0]) << 24 | d[1] << 16 | d[2] << 8 | d[3];
+    } else if (auto vers = std::find_if(fork.begin(), fork.end(),
+                                        [](const Resource& r) { return r.type == kVers && r.id == 1; });
+               vers != fork.end() && vers->data.size() >= 7 && vers->data.size() >= 7u + vers->data[6]) {
+        // The text of 'vers' 1 must read back as its own number.
+        const std::vector<std::uint8_t>& d = vers->data;
+        const std::uint32_t number = std::uint32_t(d[0]) << 24 | d[1] << 16 | d[2] << 8 | d[3];
+        const std::vector<std::uint8_t> text(d.begin() + 7, d.begin() + 7 + d[6]);
+        int found = 0;
+        if (textVersion(text.data(), static_cast<long>(text.size())) == number)
+            for (const Resource& r : fork) {
+                if (!owned(r) || r.type == kVers)
+                    continue;
+                for (auto at = std::search(r.data.begin(), r.data.end(), text.begin(), text.end()); at != r.data.end();
+                     at = std::search(at + 1, r.data.end(), text.begin(), text.end())) {
+                    const std::size_t offset = static_cast<std::size_t>(at - r.data.begin());
+                    if (offset > 0 && (std::isdigit(r.data[offset - 1]) || r.data[offset - 1] == '.'))
+                        continue;
+                    if (textVersion(&*at, static_cast<long>(r.data.end() - at)) != number || offset > 0x7FFF)
+                        continue;
+                    ++found;
+                    check.place = VersionPlace::ownedText;
+                    check.ownedType = r.type;
+                    check.ownedIndex = static_cast<std::int16_t>(r.id - first);
+                    check.offset = static_cast<std::int16_t>(offset);
+                    check.version = number;
+                }
+            }
+        if (found > 1) {
+            check = DeskAccessoryCheck{};
+            warnings.push_back(where(place) + source + ": the version " + std::string(text.begin(), text.end())
+                               + " is written " + std::to_string(found)
+                               + " times in the resources of the desk accessory, and is taken from none:"
+                               + " it is installed only where it is absent");
+            return;
+        }
+    }
+    if (check.place == VersionPlace::none)
+        warnings.push_back(where(place) + source + ": no version found in the resources of the desk accessory"
+                           + " (an owned 'vers', or the text of 'vers' 1): it is installed only where it is absent");
+    else if (check.version == 0 || check.version == kUnreadableVersion)
+        throw Error(where(place) + source + ": the desk accessory's version is " + hex(check.version)
+                    + ", which leaves no room to compare");
+}
+
 class Writer {
 public:
     Writer(const Kit& kit, const std::string& kitPath, const std::vector<std::string>& folders)
@@ -182,20 +290,27 @@ public:
 
     ScriptSource write()
     {
-        std::set<std::string> fileSources;
+        std::set<std::string> fileSources, menuSources;
         for (const KitPackage& p : kit.packages)
             for (const KitFile& f : p.files)
-                fileSources.insert(sourcePath(f.source, f.place, folders));
+                (f.folder == "apple-menu-items" ? menuSources : fileSources)
+                    .insert(sourcePath(f.source, f.place, folders));
         for (const SourceFile& f : readSources(kit, folders)) {
-            addSource(f, fileSources.count(f.path) > 0);
+            // A desk accessory's version is not its 'vers' 1.
+            const bool deskAccessory =
+                menuSources.count(f.path) && deskAccessoryDriver(readResources(f.file.rsrc), f.place, f.source);
+            addSource(f, fileSources.count(f.path) > 0 || (menuSources.count(f.path) && !deskAccessory));
             out.sourcePaths.push_back(f.path);
         }
         for (std::size_t p = 0; p < kit.packages.size(); ++p) {
             const KitPackage& package = kit.packages[p];
             if (package.files.empty() && package.removals.empty() && package.resources.empty())
                 throw Error(where(package.place) + "this package installs nothing");
-            for (const KitFile& f : package.files)
+            for (const KitFile& f : package.files) {
                 addTarget(f, sourceByPath.at(sourcePath(f.source, f.place, folders)));
+                if (f.folder == "apple-menu-items")
+                    addDeskAccessory(targets.size() - 1, p);
+            }
             for (const KitFile& f : package.removals)
                 addTarget(f, nullptr);
             for (const KitResource& k : package.resources)
@@ -206,7 +321,7 @@ public:
           << "   " << kitPath << ". Edit the kit rather than this file. */\n"
           << "#include \"InstallerScriptTypes.r\"\n";
         writeSources();
-        if (!resources.empty() || checksSystem())
+        if (!resources.empty() || !deskAccessories.empty() || checksSystem())
             resource("intf", kSystemSpec) << "{ format0 { 0, 'zsys', 'MACS', 0, \"special-macs:System\" } };\n";
         std::size_t next = 0;
         for (std::size_t p = 0; p < kit.packages.size(); ++p)
@@ -226,6 +341,7 @@ private:
     std::map<std::string, const Source*> sourceByPath;
     std::vector<Target> targets;
     std::vector<ResourceTarget> resources;
+    std::vector<DeskAccessory> deskAccessories;
     std::map<std::string, int> targetLines;
     std::set<std::string> sourceNames, targetNames;
     int nextRule = 1000, nextAssertion = 1000;
@@ -261,6 +377,56 @@ private:
             throw Error(where(f.place) + "\"" + macRomanToUtf8(t.path) + "\" is already installed or removed on line "
                         + std::to_string(first->second));
         targets.push_back(t);
+    }
+
+    // Makes the file targets[TARGET] a desk accessory when its source holds one.
+    void addDeskAccessory(std::size_t target, std::size_t package)
+    {
+        const Target& t = targets[target];
+        const KitFile& f = *t.file;
+        const std::vector<Resource> fork = readResources(t.source->file.rsrc);
+        const Resource* driver = deskAccessoryDriver(fork, f.place, f.source);
+        if (!driver)
+            return;
+        const KitPackage& p = kit.packages[package];
+        if (p.files.size() != 1 || !p.removals.empty() || !p.resources.empty())
+            throw Error(where(f.place) + f.source + " is a desk accessory, which goes in a package of its own:"
+                        + " it is installed in the System file or in the Apple Menu Items folder, as the System wants");
+        DeskAccessory d;
+        d.target = target;
+        d.package = package;
+        locateVersion(fork, *driver, d.check, f.place, f.source, out.warnings);
+        d.check.name = driver->name;
+        d.check.file = f.name;
+        d.driverID = driver->id;
+        d.attributes = driver->attributes;
+        d.size = driver->data.size();
+        const int first = firstOwnedID(kDrvr, driver->id);
+        for (const Resource& r : fork)
+            if (r.id >= first && r.id < first + 32)
+                d.ownedSize += r.data.size();
+        d.label = driver->name.substr(1);
+        d.prefix = t.prefix + "DA";
+        d.index = static_cast<int>(deskAccessories.size());
+        deskAccessories.push_back(d);
+    }
+
+    // The desk accessory whose file is targets[TARGET], or null.
+    const DeskAccessory* deskAccessoryOfTarget(std::size_t target) const
+    {
+        for (const DeskAccessory& d : deskAccessories)
+            if (d.target == target)
+                return &d;
+        return nullptr;
+    }
+
+    // The desk accessory of package INDEX, or null.
+    const DeskAccessory* deskAccessoryOfPackage(std::size_t index) const
+    {
+        for (const DeskAccessory& d : deskAccessories)
+            if (d.package == index)
+                return &d;
+        return nullptr;
     }
 
     void addResource(const KitResource& k, std::size_t package)
@@ -320,6 +486,13 @@ private:
             r << "#define " << t.prefix << "Size " << t.size << "\n"
               << "#define " << t.prefix << "OwnedSize " << t.ownedSize << "\n"
               << "#define " << t.prefix << "Version " << hex(t.version) << "\n";
+        if (!deskAccessories.empty())
+            r << "\n/* Desk accessories: size of the 'DRVR', size of the resources it owns,\n"
+                 "   and version, read in one of them (0 when none holds it). */\n";
+        for (const DeskAccessory& d : deskAccessories)
+            r << "#define " << d.prefix << "Size " << d.size << "\n"
+              << "#define " << d.prefix << "OwnedSize " << d.ownedSize << "\n"
+              << "#define " << d.prefix << "Version " << hex(d.check.version) << "\n";
         r << "\n";
         for (const auto& s : sources)
             resource("infs", s->id) << "{ " << osType(s->file.type) << ", " << osType(s->file.creator)
@@ -344,13 +517,16 @@ private:
             resource("intf", t.id) << "{ format0 { 0, " << (s ? osType(s->file.type) : "0") << ", "
               << (s ? osType(s->file.creator) : "0") << ", 0, " << quoted(t.path) << " } };\n";
             if (s) {
+                // A desk accessory's version is read by its own 'invc'.
+                const DeskAccessory* d = deskAccessoryOfTarget(k);
                 const std::string forks = s->prefix + "DataSize + " + s->prefix + "RsrcSize";
                 resource("infa", t.id) << "{ format1 {\n"
                   << "    deleteWhenRemoving | deleteWhenInstalling | copy | useVersProcToCompare | leaveAloneIfNewer\n"
                   << "        | rsrcFork | dataFork,\n"
                   << "    " << forks << ", 0, " << t.id << ",\n"
                   << "    { " << s->id << ", " << s->prefix << "DataSize, " << s->prefix << "RsrcSize },\n"
-                  << "    " << s->prefix << "Version, 0, 0, " << quoted(t.file->name) << " } };\n";
+                  << "    " << (d ? d->prefix : s->prefix) << "Version, " << (d ? kDeskAccessoryAtom + d->index : 0)
+                  << ", 0, " << quoted(t.file->name) << " } };\n";
                 size += (size.empty() ? "" : " + ") + forks;
             } else {
                 resource("infa", t.id) << "{ format1 {\n"
@@ -392,9 +568,33 @@ private:
         resource("inpk", 1000 + index) << "{\n"
           << "    showsOnCustom" << (restart ? "" : " | dontForceRestart") << ", " << (about ? 1000 + index : 0) << ", "
           << (size.empty() ? "0" : size) << ",\n    " << quoted(p.name) << ", { " << parts << " } };\n";
+        if (const DeskAccessory* d = deskAccessoryOfPackage(index))
+            writeSystem6Package(*d, about);
         if (about)
             writeAbout(index);
         return end;
+    }
+
+    // The package of desk accessory D for a System before 7: its 'DRVR',
+    // found by name, goes in the System file, with the resources it owns.
+    // The Installer gives it a free ID and renumbers those resources
+    // (Installer 4.0.3 Technical Guide, "Installing Desk Accessories"); it
+    // first deletes the desk accessory of that name, owned resources too.
+    void writeSystem6Package(const DeskAccessory& d, bool about)
+    {
+        const int index = static_cast<int>(d.package), atom = kDeskAccessoryAtom + d.index;
+        const std::string sizes = d.prefix + "Size + " + d.prefix + "OwnedSize";
+        const Source* s = targets[d.target].source;
+        resource("inra", atom) << "{ format1 {\n"
+          << "    deleteWhenInstalling | copy | leaveAloneIfNewer | tgtRequired,\n"
+          << "    " << sizes << ", " << kSystemSpec << ", 'DRVR', 0, 0x" << hex(d.attributes).substr(8) << ", "
+          << quoted(d.check.name) << ",\n"
+          << "    { " << s->id << ", 'DRVR', " << d.driverID << ", " << d.prefix << "Size, " << quoted(d.check.name)
+          << " },\n"
+          << "    " << d.prefix << "Version, " << atom << ", 0, " << quoted(d.label) << " } };\n";
+        resource("inpk", kSystem6Package + index) << "{\n"
+          << "    showsOnCustom, " << (about ? 1000 + index : 0) << ", " << sizes << ",\n    "
+          << quoted(kit.packages[index].name) << ", { 'inra', " << atom << " } };\n";
     }
 
     // The information window of package INDEX: its 'inpc', the 'TEXT' it
@@ -466,6 +666,7 @@ private:
     // checkResource per resource with its 'inrf's, one per question.
     void writeFunctions()
     {
+        writeDeskAccessoryFunctions();
         if (resources.empty())
             return;
         r << "\n/* Code resources, compiled by Retro68 from functions/ of retro68_makeinstaller.\n"
@@ -498,6 +699,35 @@ private:
                 resource("inrf", questionID(t, question)) << "{ 'infn', " << t.id << ", " << question << ", 0, "
                   << quoted(t.label) << " };\n";
         }
+    }
+
+    // Per desk accessory, a copy of deskAccessoryVersion, the 'invc' of its
+    // two atoms, and a copy of checkDeskAccessory with its 'inrf's.
+    void writeDeskAccessoryFunctions()
+    {
+        if (deskAccessories.empty())
+            return;
+        r << "\n/* Code resources of the desk accessories, compiled by Retro68 from functions/\n"
+             "   of retro68_makeinstaller. deskAccessoryVersion reads the version of a\n"
+             "   desk accessory in the target file, the System or its own; the 'inrf's ask\n"
+             "   checkDeskAccessory, which looks where the target's System wants it: 1 its\n"
+             "   version cannot be read, 2 it is newer, 3 it is up to date. */\n";
+        for (const DeskAccessory& d : deskAccessories) {
+            const int atom = kDeskAccessoryAtom + d.index, rule = kDeskAccessoryRule + d.index;
+            hexResource("infn", atom, "", deskAccessoryCode(kDeskAccessoryVersionCode, d.check),
+                        "deskAccessoryVersion, " + d.prefix.substr(1));
+            resource("invc", atom) << "{ 'infn', " << atom << ", 0, " << quoted("Version of " + d.label) << " };\n";
+            hexResource("infn", rule, "", deskAccessoryCode(kCheckDeskAccessoryCode, d.check),
+                        "checkDeskAccessory, " + d.prefix.substr(1));
+            for (int question = 1; question <= 3; ++question)
+                resource("inrf", deskAccessoryQuestionID(d, question))
+                    << "{ 'infn', " << rule << ", " << question << ", 0, " << quoted(d.label) << " };\n";
+        }
+    }
+
+    static int deskAccessoryQuestionID(const DeskAccessory& d, int question)
+    {
+        return kDeskAccessoryRule + 3 * d.index + question - 1;
     }
 
     // The Installer shows the PICT named "Splash Screen", ID above 1024, when
@@ -613,9 +843,16 @@ private:
                 global.push_back(rule({guard, "checkFileVersion { " + system + ", " + hex(kit.minSystemVersion) + " }",
                                        "addAssertion { { kTargetSystemFits } }"}));
             }
+            // Where desk accessories go: the Apple Menu Items folder from System 7 on.
+            if (!deskAccessories.empty()) {
+                r << "#define kTargetSystem7 " << nextAssertion++ << "\n";
+                global.push_back(rule({guard, "checkFileVersion { " + system + ", " + hex(kSystem7) + " }",
+                                       "addAssertion { { kTargetSystem7 } }"}));
+            }
         }
-        for (const Target& t : targets) {
-            if (!t.source)
+        for (std::size_t k = 0; k < targets.size(); ++k) {
+            const Target& t = targets[k];
+            if (!t.source || deskAccessoryOfTarget(k))
                 continue;
             const std::string spec = std::to_string(t.id), version = t.source->prefix + "Version";
             for (const char* fact : {"HasVers", "Present", "Newer", "UpToDate", "NoVers"})
@@ -641,6 +878,17 @@ private:
                                        "addAssertion { { " + t.prefix + facts[question - 1] + " } }"}));
             }
         }
+        if (!deskAccessories.empty())
+            r << "\n/* Facts about each desk accessory on the target disk, from\n"
+                 "   checkDeskAccessory, which reads it without the Resource Manager. */\n";
+        for (const DeskAccessory& d : deskAccessories) {
+            static const char* const facts[] = {"Unreadable", "Newer", "UpToDate"};
+            for (int question = 1; question <= 3; ++question) {
+                r << "#define " << d.prefix << facts[question - 1] << " " << nextAssertion++ << "\n";
+                global.push_back(rule({"checkRuleFunction { " + std::to_string(deskAccessoryQuestionID(d, question)) + " }",
+                                       "addAssertion { { " + d.prefix + facts[question - 1] + " } }"}));
+            }
+        }
         if (!global.empty())
             framework(765, "pickAll", {global});
 
@@ -648,7 +896,8 @@ private:
              "   holds decides. A package is left out if it goes in the System Folder\n"
              "   of a disk that has none, if one of its files is there without a version, if one of its resources is unreadable, if another\n"
              "   resource holds its ID, if all are up to date, or if a resource\n"
-             "   replaced by name is newer. */\n";
+             "   replaced by name is newer. A desk accessory's package is the one for\n"
+             "   System 7 on a target with System 7 or later, else the one for System 6. */\n";
         std::vector<std::vector<int>> easy;
         // A System too old for the kit: its message alone, and no package.
         if (kit.minSystemVersion)
@@ -668,6 +917,14 @@ private:
             std::vector<std::string> upToDate, newerByName;
             for (std::size_t k = first; k < end; ++k) {
                 const Target& t = targets[k];
+                if (const DeskAccessory* d = deskAccessoryOfTarget(k)) {
+                    set.push_back(rule({"checkAnyAssertion { { " + d->prefix + "Unreadable } }",
+                                        text(d->label + " is on the target disk without a readable version: "
+                                                 + package.name + " is left as it is.",
+                                             package.place)}));
+                    upToDate.push_back("checkAnyAssertion { { " + d->prefix + "UpToDate } }");
+                    continue;
+                }
                 set.push_back(rule({"checkAnyAssertion { { " + t.prefix + "NoVers } }",
                                     text(t.file->name + " is present without a version: " + package.name
                                              + " is left as it is.",
@@ -697,8 +954,14 @@ private:
             // atoms keep the other newer ones: the package is left out, silently.
             for (const std::string& clause : newerByName)
                 set.push_back(rule({clause}));
-            set.push_back(rule({text(package.description.empty() ? package.name : package.description, package.place),
-                                "addPackages { { " + std::to_string(1000 + p) + " } }"}));
+            const std::string description =
+                text(package.description.empty() ? package.name : package.description, package.place);
+            if (deskAccessoryOfPackage(p))
+                set.push_back(rule({"checkAnyAssertion { { kTargetSystem7 } }", description,
+                                    "addPackages { { " + std::to_string(1000 + p) + " } }"}));
+            set.push_back(rule({description, "addPackages { { "
+                                                 + std::to_string((deskAccessoryOfPackage(p) ? kSystem6Package : 1000) + p)
+                                                 + " } }"}));
             easy.push_back(set);
             first = end + package.removals.size();
         }
@@ -707,7 +970,8 @@ private:
         r << "\n/* Custom Install (framework 766): a package is listed unless one of its\n"
              "   files is newer on the target disk, or there without a version, or one\n"
              "   of its resources is newer, unreadable, or its ID holds another, or it\n"
-             "   goes in the System Folder of a disk that has none. */\n";
+             "   goes in the System Folder of a disk that has none. For a desk accessory,\n"
+             "   one of its two packages, as the target's System wants. */\n";
         std::vector<int> custom;
         if (kit.minSystemVersion)
             custom.push_back(rule(systemError()));
@@ -718,6 +982,11 @@ private:
             if (needsSystem(p))
                 clauses.push_back("checkAnyAssertion { { kTargetSystem } }");
             for (std::size_t k = first; k < first + package.files.size(); ++k) {
+                if (const DeskAccessory* d = deskAccessoryOfTarget(k)) {
+                    for (const char* fact : {"Newer", "Unreadable"})
+                        clauses.push_back("checkAnyNonAssertion { { " + d->prefix + fact + " } }");
+                    continue;
+                }
                 clauses.push_back("checkAnyNonAssertion { { " + targets[k].prefix + "Newer } }");
                 clauses.push_back("checkAnyNonAssertion { { " + targets[k].prefix + "NoVers } }");
             }
@@ -725,6 +994,14 @@ private:
                 if (t.package == p)
                     for (const char* fact : {"Newer", "Unreadable", "Taken"})
                         clauses.push_back("checkAnyNonAssertion { { " + t.prefix + fact + " } }");
+            if (deskAccessoryOfPackage(p)) {
+                // One package or the other, as the target's System wants.
+                std::vector<std::string> system6 = clauses;
+                clauses.push_back("checkAnyAssertion { { kTargetSystem7 } }");
+                system6.push_back("checkAnyNonAssertion { { kTargetSystem7 } }");
+                system6.push_back("addCustomItems { { " + std::to_string(kSystem6Package + p) + " } }");
+                custom.push_back(rule(system6));
+            }
             clauses.push_back("addCustomItems { { " + std::to_string(1000 + p) + " } }");
             custom.push_back(rule(clauses));
             first += package.files.size() + package.removals.size();

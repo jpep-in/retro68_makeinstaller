@@ -114,6 +114,8 @@ Pour une ressource du System (profil P2), le contrat a été tranché par l'util
 | Ressource présente, version illisible | conservée, message à l'écran | non proposée |
 | ID pris par une ressource d'un autre nom | rien n'est installé, message à l'écran | non proposée |
 
+Un accessoire de bureau suit le même contrat, demandé par l'utilisateur le 2 novembre 2026 : version lue dans l'une des ressources que possède son `DRVR`, où qu'il soit, dans le System avant System 7 ou dans sa valise ensuite ; version illisible ou introuvable, conservé avec un message et non proposé. L'Installer lui donne un ID libre, il n'y a donc pas d'ID pris ([note 25](notes/25-accessoires-de-bureau.md)).
+
 Masquer un paquet ne protège pas un composant atteint par un autre chemin. Constaté en A2 : un sous-paquet `showsOnCustom` apparaît sous son parent malgré la règle qui le juge à jour (Technical Guide, ligne 1671), et un atome partagé est atteint par l'autre paquet ; l'Installer exécute aussi les suppressions d'un paquet dont il conserve le composant. Règles du profil P1, que InstallerScript vérifie sur le graphe et dont il refuse toute violation :
 
 1. La liste de l'installation personnalisée est plate : chaque paquet visible y est ajouté au premier niveau par `addCustomItems`, sous sa propre règle ; ses sous-paquets éventuels sont `doesntShowOnCustom`.
@@ -145,6 +147,7 @@ Le profil de compatibilité 3.4 ne peut donc pas tenir ce contrat en installatio
 | Dépendances | toolchain Retro68 installée : `Rez`, `libhfs.a`, `hfs.h`, fichier de toolchain ; aucune modification de Retro68 ; yaml-cpp pour lire les kits et valijson pour les valider, par Homebrew ([note 14](notes/14-kit-yaml-et-schema.md)) | pris |
 | Langage | prototypes en Python jusqu'à A2 ; outils en C++17 et CMake ensuite | pris |
 | Images de l'écran d'accueil | fichiers PICT ; un PNG se convertit par ImageMagick, InstallerScript ne convertit pas d'image | pris le 1er novembre 2026 par l'utilisateur ([note 21](notes/21-ecran-d-accueil.md)) |
+| Kit de Mamba | dans le dépôt Mamba : le kit et ce qui sert à le construire, sans aucun fichier de Dayna, de Wi-Fi DA ni d'Apple dans Git ; l'utilisateur fournit ces composants à la construction, comme l'Installer. La première version de Mamba publie deux images disque, Mamba seul et l'installeur complet avec ses composants | pris le 1er novembre 2026 par l'utilisateur |
 | Noms | `InstallerScript`, `MakeInstaller`, `add_installer()`, `InstallerScriptTypes.r`, `RetroInstaller` | pris |
 | Binaires et composants d'Apple | hors dépôt ; corpus local facultatif, identifié par empreinte | pris |
 | Licence du projet | GPL-3.0-or-later, compatible avec libhfs (GPL-2.0-or-later) | proposé, à confirmer en A8 |
@@ -236,6 +239,8 @@ Les tailles des atomes et des paquets s'écrivent à partir de ces constantes ; 
 
 Pour une ressource du System (profil P2), le `.r` donne sa taille, celle des ressources qu'elle possède et sa version, lue dans la source où le kit la place. Le paquet porte un `inra` qui copie la ressource par ID et la compare par l'`invc` de sa place, précédé, pour un remplacement par nom, d'un `inra` qui supprime la ressource de ce nom ; il force le redémarrage. Le framework 765 pose quatre faits par ressource, par une copie de `checkResource` : ID pris, version illisible, plus récente, à jour. Les fichiers qui ne portent que des ressources gardent sur le disque de distribution le nom de leur en-tête MacBinary ([note 18](notes/18-ressources-du-system.md)).
 
+Un fichier destiné à `apple-menu-items` dont la source contient un `DRVR` d'accessoire de bureau (nom commençant par un octet nul) est seul dans son paquet, écrit deux fois : un `inpk` pour System 7, avec l'`infa` de la valise ; un `inpk` pour System 6, avec un `inra` qui copie le `DRVR` par nom, ID cible 0, après suppression de l'accessoire de même nom. Les deux atomes comparent la version par une copie de `deskAccessoryVersion` ; une copie de `checkDeskAccessory` pose trois faits ; le fait `kTargetSystem7` choisit le paquet en installation standard et personnalisée. Le `.r` donne, par accessoire, la taille du `DRVR`, celle de ses ressources possédées et sa version ([note 25](notes/25-accessoires-de-bureau.md)).
+
 ### 7.3 Contrôles du script compilé
 
 InstallerScript relit le script compilé et ne le publie que s'il passe ces contrôles ; `--check` contrôle un script existant. Les contrôles lisent les octets, indépendamment du générateur ([note 15](notes/15-generation-du-script.md)) :
@@ -245,6 +250,7 @@ InstallerScript relit le script compilé et ne le publie que s'il passe ces cont
 - références résolues (cibles et sources des atomes, parties et `icmt` des paquets, fichiers et paquets des règles, règles des frameworks) ; frameworks 1 et 766 présents ; pas de cycle de paquets ;
 - règles de profil 1, 2, 4 et 5 ([§ 3](#3-contrat-de-protection)). La règle 3 ne se lit pas dans les octets : le générateur place chaque suppression dans le paquet où le kit la déclare ;
 - profil P2 : un `inra` qui copie compare la version par `leaveAloneIfNewer` et un `invc` dont le code est l'une des fonctions de version de l'outil, octet pour octet ; chaque `inrf` appelle une copie de `checkResource`, identique hors de son bloc de paramètres, et pose une question connue ; règle 4 : le bloc lit la ressource, la place et la version qu'un `inra` copie et compare ;
+- accessoires de bureau : un `invc` d'`infa` est une copie de `deskAccessoryVersion` ; chaque `inrf` d'accessoire appelle une copie de `checkDeskAccessory`, identique hors de son bloc, avec une question de 1 à 3 ; règle 4 : son bloc est celui de l'`invc` d'un atome qui copie, à la même version ;
 - avertissements : paquet qu'aucune règle n'ajoute, atome sans paquet, source inutilisée, règle hors de tout framework.
 
 Les chaînes sont vérifiées à la génération (MacRoman, longueur). La concordance des `infs` avec les fichiers du disque de distribution (date, type, creator) revient à MakeInstaller, qui place ces fichiers.
@@ -383,7 +389,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 ### A7 · Ressources du System et kit Mamba
 
 - [x] P2 : `inra` format 1, `invc` 68000, suppression par nom, `forceRestart`, ressources possédées ; matrice cible inactive puis disque de démarrage, System absent, disque plein ([note 18](notes/18-ressources-du-system.md))
-- [ ] P3 : manifeste des composants (empreinte, type, creator, emplacement de la version, Systems admis, dépendances, redémarrage) ; noms localisés (le tableau de bord Network porte 22 noms dans NSI) ; procédure du `DRVR` 62 reprise de Dayna (suppression de `.ENET0` par nom, copie par ID).
+- [ ] P3 : manifeste des composants (empreinte, type, creator, emplacement de la version, Systems admis, dépendances, redémarrage) ; noms localisés (le tableau de bord Network porte 22 noms dans NSI) ; procédure du `DRVR` 62 reprise de Dayna (suppression de `.ENET0` par nom, copie par ID). Composants : driver DaynaPORT, AppleTalk 58.1.4, EtherTalk Phase 2, MacTCP, Wi-Fi DA 1.4 (licence ISC, notice à garder dans l'image), Mamba. Wi-Fi DA s'installe dans le System sous System 6 (`DRVR`, comme Font/DA Mover) et en fichier dans le menu Pomme sous System 7 : InstallerScript le reconnaît et choisit selon le System de la cible, essayé avec Wi-Fi DA 1.4 sous Snow ([note 25](notes/25-accessoires-de-bureau.md)).
 - [ ] Banc réseau de Mamba après installation ; Plus et SE/30 réels avec BlueSCSI.
 - Sortie : réseau fonctionnel après installation, aucun composant plus récent remplacé.
 
@@ -463,3 +469,5 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 1er novembre 2026 | A8 : versionnement du schéma des kits ajouté. |
 | 1er novembre 2026 | Questions 1, 4, 6 et 7 closes, question 8 étudiée (note 24) ; deux cases d'A1 et d'A2 cochées ; risque mémoire révisé. |
 | 1er novembre 2026 | Question 8 close : System Folder exigé par paquet, sans clé (note 24). |
+| 1er novembre 2026 | Kit de Mamba : lieu et composants décidés par l'utilisateur, Wi-Fi DA ajouté à P3. |
+| 2 novembre 2026 | Accessoires de bureau (note 25) : aiguillage selon le System de la cible et version lue dans une ressource possédée, à la demande de l'utilisateur ; § 3, § 7.2 et § 7.3 complétés, P3 mis à jour. |

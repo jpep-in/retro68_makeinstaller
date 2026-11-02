@@ -17,7 +17,7 @@ Les rôles sont résumés d'après le guide. Ce qu'InstallerScript écrit a ét�
 | `packages[].name` | nom de l'`inpk`, affiché dans la liste de l'installation personnalisée |
 | `packages[].description` | clause `addUserDescription` : texte du cadre de l'installation standard ; à défaut, le nom du paquet |
 | `packages[].restart` | drapeau de redémarrage de l'`inpk` ; posé aussi pour un paquet qui a des `resources` |
-| `packages[].files[]` | un `infa` (copie, comparée par la ressource `vers` 1), un `intf` (cible) et un `infs` (source) ; clauses `checkFileVersion`, `checkFileRsrcForkExists`, `checkFileContainsRsrcByID`, `checkFileDataForkExists` |
+| `packages[].files[]` | un `infa` (copie, comparée par la ressource `vers` 1), un `intf` (cible) et un `infs` (source) ; clauses `checkFileVersion`, `checkFileRsrcForkExists`, `checkFileContainsRsrcByID`, `checkFileDataForkExists`. Pour un accessoire de bureau, deux paquets, un `infa` et un `inra` par nom comparés par un `invc`, une fonction de règle ([note 25](25-accessoires-de-bureau.md)) |
 | `files[].folder`, `files[].path` | chemin de l'`intf` : `:` pour la racine, `special-xxxx` pour un dossier du System Folder, puis `path` |
 | `packages[].remove[]` | un `infa` de suppression et son `intf` |
 | `packages[].resources[]` | un `inra` format 1, son `infs` ; un `invc` et une fonction de règle `inrf` pour `checkRuleFunction`, avec leur code `infn` ([note 18](18-ressources-du-system.md)) |
@@ -80,8 +80,8 @@ L'`inpr` 305 de l'Installer 4.0.3 français, relue dans le fichier : choix d'un 
 | Ressource | Rôle | InstallerScript |
 | --- | --- | --- |
 | `infn` (ou un autre type, au choix du script) | ressource de code que désignent les ressources ci-dessous | oui, les fonctions de [functions](../functions/) |
-| `invc` | fonction de comparaison de version d'un atome `infa` ou `inra` | oui, pour `inra` |
-| `inrf` | fonction de règle, appelée par la clause `checkRuleFunction` avec un `refCon` | oui, `checkResource` |
+| `invc` | fonction de comparaison de version d'un atome `infa` ou `inra` | oui, pour `inra`, et pour l'`infa` d'un accessoire de bureau |
+| `inrf` | fonction de règle, appelée par la clause `checkRuleFunction` avec un `refCon` | oui, `checkResource` et `checkDeskAccessory` |
 | `insp` | procédure de recherche du fichier cible, où qu'il soit sur le disque | non |
 | `inex` | extension d'atome : remplace ou complète la copie, surtout pour décompresser | non |
 | `inah` | gestionnaire d'actions : code appelé par la version de débogage de l'Installer (fichiers remplacés, résultat des règles, échec) | non |
@@ -176,3 +176,4 @@ Proposé, rien n'est décidé :
 | 1er novembre 2026 | Écran d'accueil pris en charge (note 21). |
 | 1er novembre 2026 | Fiche d'un paquet prise en charge par l'`inpc` (note 22). |
 | 1er novembre 2026 | `min-system` vérifié par `checkFileVersion` et `reportVolError` ; `insz` étudié, non écrit (note 23). |
+| 2 novembre 2026 | Accessoires de bureau : `invc` d'un `infa`, `inra` par nom, `checkDeskAccessory` (note 25). |

@@ -242,6 +242,44 @@ void testResourceVersion()
     check(!readResourceCheck(code), "changed code is not checkResource");
     check(!readResourceCheck({kDriverVersionCode.bytes, kDriverVersionCode.bytes + kDriverVersionCode.size}),
           "driverVersion is not checkResource");
+
+    // A desk accessory's version, written as text in a resource its 'DRVR' owns.
+    auto text = [](const std::string& s) {
+        return textVersion(reinterpret_cast<const unsigned char*>(s.data()), static_cast<long>(s.size()));
+    };
+    check(text("1.4\rDesk") == 0x01408000 && text("1.4") == 0x01408000, "version 1.4 in text");
+    check(text("12.3.4 ") == 0x12348000 && text("7.0b12,") == 0x07006012 && text("1.0d3") == 0x01002003
+              && text("2.1a1") == 0x02104001,
+          "two-digit major, fix, development, alpha and beta stages in text");
+    check(text("1.10") == kUnreadableVersion && text("1.4.1.2") == kUnreadableVersion
+              && text("123.4") == kUnreadableVersion && text("v1.4") == kUnreadableVersion
+              && text("1.") == kUnreadableVersion && text("") == kUnreadableVersion,
+          "text that 'vers' cannot hold, or that is not a version, is unreadable");
+    const unsigned char vers[] = {7, 0, 0x80, 0};
+    check(ownedVersion(vers, 4, kVersionOwnedVers) == 0x07008000 && ownedVersion(vers, 3, kVersionOwnedVers) == kUnreadableVersion
+              && ownedVersion(vers, 4, 0) == kUnreadableVersion,
+          "version of an owned 'vers'");
+    check(firstDriverOwnedID(12) == -16000 && firstDriverOwnedID(22) == -15680 && firstDriverOwnedID(64) == 0
+              && firstDriverOwnedID(-1) == 0,
+          "IDs owned by a 'DRVR'");
+
+    DeskAccessoryCheck da;
+    da.version = 0x01408000;
+    da.ownedType = 0x64617374; // 'dast'
+    da.ownedIndex = 0;
+    da.offset = 2;
+    da.place = VersionPlace::ownedText;
+    da.name = std::string("\0Wi-Fi", 6);
+    da.file = "Wi-Fi";
+    for (const Code* function : {&kDeskAccessoryVersionCode, &kCheckDeskAccessoryCode}) {
+        std::vector<std::uint8_t> daCode = deskAccessoryCode(*function, da);
+        std::optional<DeskAccessoryCheck> daBack = readDeskAccessoryCheck(*function, daCode);
+        check(daBack && *daBack == da, "parameter block of a desk accessory function written and read back");
+        daCode[daCode.size() / 4] ^= 1;
+        check(!readDeskAccessoryCheck(*function, daCode), "changed code is not the desk accessory function");
+    }
+    check(!readDeskAccessoryCheck(kCheckDeskAccessoryCode, deskAccessoryCode(kDeskAccessoryVersionCode, da)),
+          "deskAccessoryVersion is not checkDeskAccessory");
 }
 
 void testHfsVolume(const std::string& work)

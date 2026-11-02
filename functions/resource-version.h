@@ -8,10 +8,13 @@
 #ifndef RESOURCE_VERSION_H
 #define RESOURCE_VERSION_H
 
-/* Where a resource holds its version: four bytes as in a 'vers' resource. */
+/* Where a resource holds its version: four bytes as in a 'vers' resource,
+   or, for a desk accessory, one of the resources its 'DRVR' owns. */
 enum {
     kVersionAfterDriverName = 1, /* a 'DRVR': after its name, at the next even offset */
-    kVersionInHeader = 2         /* at offset 8, when the word at offset 6 is 8 */
+    kVersionInHeader = 2,        /* at offset 8, when the word at offset 6 is 8 */
+    kVersionOwnedVers = 3,       /* an owned 'vers' resource */
+    kVersionOwnedText = 4        /* text such as "1.4" at an offset of an owned resource */
 };
 
 /* Returned when the version cannot be read: the largest value, so that the
@@ -52,6 +55,74 @@ static inline unsigned long resourceVersion(const unsigned char *data, long size
     if (size < at + 4)
         return kUnreadableVersion;
     return bigEndian(data + at, 4);
+}
+
+/* The most bytes that a version written as text takes: "99.9.9b99" and the
+   character after it. */
+#define kTextVersionBytes 10
+
+static inline int isDigit(unsigned char c)
+{
+    return c >= '0' && c <= '9';
+}
+
+/* The version written as text at the start of the SIZE bytes of TEXT, as
+   'vers' holds it, or kUnreadableVersion: a major revision of one or two
+   digits, a dot, one digit, optionally a dot and one digit, optionally a
+   stage d, a or b with one or two digits; then no digit nor dot followed by
+   a digit, so that "1.10" or "1.4.1.2" are not taken for less. */
+static inline unsigned long textVersion(const unsigned char *text, long size)
+{
+    unsigned long major, minor, fix = 0, stage = 0x80, release = 0;
+    long at = 0;
+#define TEXT_AT(k) ((k) < size ? text[k] : 0)
+    if (!isDigit(TEXT_AT(0)))
+        return kUnreadableVersion;
+    major = TEXT_AT(0) - '0';
+    at = 1;
+    if (isDigit(TEXT_AT(1))) {
+        major = major << 4 | (TEXT_AT(1) - '0');
+        at = 2;
+    }
+    if (TEXT_AT(at) != '.' || !isDigit(TEXT_AT(at + 1)))
+        return kUnreadableVersion;
+    minor = TEXT_AT(at + 1) - '0';
+    at += 2;
+    if (TEXT_AT(at) == '.' && isDigit(TEXT_AT(at + 1))) {
+        fix = TEXT_AT(at + 1) - '0';
+        at += 2;
+    }
+    if ((TEXT_AT(at) == 'd' || TEXT_AT(at) == 'a' || TEXT_AT(at) == 'b') && isDigit(TEXT_AT(at + 1))) {
+        stage = TEXT_AT(at) == 'd' ? 0x20 : TEXT_AT(at) == 'a' ? 0x40 : 0x60;
+        release = TEXT_AT(at + 1) - '0';
+        at += 2;
+        if (isDigit(TEXT_AT(at))) {
+            release = release << 4 | (TEXT_AT(at) - '0');
+            ++at;
+        }
+    }
+    if (isDigit(TEXT_AT(at)) || (TEXT_AT(at) == '.' && isDigit(TEXT_AT(at + 1))))
+        return kUnreadableVersion;
+#undef TEXT_AT
+    return major << 24 | minor << 20 | fix << 16 | stage << 8 | release;
+}
+
+/* The version that an owned resource holds, from the bytes at OFFSET on:
+   WHERE is kVersionOwnedVers or kVersionOwnedText. */
+static inline unsigned long ownedVersion(const unsigned char *data, long size, short where)
+{
+    if (where == kVersionOwnedVers)
+        return size < 4 ? kUnreadableVersion : bigEndian(data, 4);
+    if (where == kVersionOwnedText)
+        return textVersion(data, size);
+    return kUnreadableVersion;
+}
+
+/* The first of the 32 IDs of the resources that 'DRVR' ID owns, for an ID
+   from 0 to 63 (Inside Macintosh I-109), or 0 for another ID. */
+static inline short firstDriverOwnedID(short id)
+{
+    return id >= 0 && id <= 63 ? (short)(0xC000 | id << 5) : 0;
 }
 
 /* Reads COUNT bytes at POSITION of a resource fork into BUFFER; returns 0
