@@ -358,14 +358,14 @@ void testKit(const std::string& work)
     const std::string header = "name: Mon Kit\nmin-system: \"6.0.7\"\npackages:\n";
     Kit kit;
     check(kitError(work,
-                   header + "  - name: Mamba\n    restart: true\n    files:\n"
-                            "      - { name: Mamba, source: Mamba.bin, folder: extensions, path: \"Mon Dossier:Sous\" }\n"
-                            "    remove:\n      - { name: Vieux Mamba, folder: extensions }\n",
+                   header + "  - name: Mon Extension\n    restart: true\n    files:\n"
+                            "      - { name: Mon Extension, source: MonExtension.bin, folder: extensions, path: \"Mon Dossier:Sous\" }\n"
+                            "    remove:\n      - { name: Ancienne Extension, folder: extensions }\n",
                    &kit)
               .empty(),
           "valid kit loads");
     check(kit.packages.size() == 1 && kit.packages[0].restart && kit.packages[0].files[0].path == "Mon Dossier:Sous"
-              && kit.packages[0].removals[0].name == "Vieux Mamba" && kit.packages[0].files[0].place.line == 7,
+              && kit.packages[0].removals[0].name == "Ancienne Extension" && kit.packages[0].files[0].place.line == 7,
           "kit content and places");
 
     checkKitError(work, header + "  - name: A\n    files:\n      - { name: A, source: a.bin, folder: extention }\n",

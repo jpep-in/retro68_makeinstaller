@@ -16,22 +16,22 @@ packages:
         source: MyApplication.bin
         folder: application
 
-  - name: Mamba
-    description: SMB volumes in the Finder.
+  - name: My Extension
+    description: An extension, loaded at startup.
     about:                          # the info window of Custom Install
       text: |
-        Mamba mounts SMB shares as Finder volumes.
+        My Extension adds a feature to the system at startup.
       version: 1.0
       date: 2026-11-01
       memory: 64                    # KB
-      icon: { source: Mamba.bin, id: 128 }  # the extension's own icon
+      icon: { source: MyExtension.bin, id: 128 }  # the extension's own icon
     restart: true
     files:
-      - name: Mamba
-        source: Mamba.bin
+      - name: My Extension
+        source: MyExtension.bin
         folder: extensions
     remove:
-      - name: Mamba (old version)   # the old version had another name
+      - name: My Old Extension      # the old version had another name
         folder: extensions
 
   - name: My Driver
@@ -46,7 +46,7 @@ packages:
 
 bundles:                        # optional: listed first in Custom Install
   - name: Everything
-    description: My Application, Mamba and the driver.
-    packages: [My Application, Mamba, My Driver]
-  - name: Mamba alone
-    packages: [Mamba]
+    description: My Application, My Extension and the driver.
+    packages: [My Application, My Extension, My Driver]
+  - name: My Extension alone
+    packages: [My Extension]

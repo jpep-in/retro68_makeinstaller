@@ -43,7 +43,7 @@ Aucun livrable n'est un disque de démarrage : l'Installer s'ouvre depuis un Sys
 | --- | --- | --- |
 | **P1 · fichiers** | `infs`, `intf` (4.x), `infa`, `inpk`, `icmt`, `inrl`, `infr`, politique `invs` ; copie de fichiers à la racine, dans des dossiers ou des dossiers spéciaux, protection par version | premier objectif |
 | **P2 · ressources du System** | `inra` format 1 avec ressources possédées, `invc` (code 68000 construit par Retro68) pour la version des ressources, suppression par nom, `forceRestart`, `typeCrNeedNotMatch` et `tgtRequired` | écrit et essayé sous Snow sur des ressources de test ([note 16](notes/16-ressources-du-system.md)) |
-| **P3 · kit réseau de Mamba** | produit qualifié à part, construit avec P1 et P2 | après P2 |
+| **P3 · kit réseau** | pile réseau d'un Macintosh classique (driver Ethernet, EtherTalk, MacTCP), construite avec P1 et P2 ; premier cas réel : l'installeur complet de Mamba, produit qualifié à part | après P2 |
 | Profil de compatibilité **3.4** | même sous-ensemble en format 3.4 (`bbkr`) pour l'Installer 3.4.3, avec ses limites de protection | conservé, non prioritaire |
 
 Hors périmètre : polices (`inff`), boot blocks (`inbb`), action atoms (`inaa`) et user functions (`infn`) autres que les `invc` du profil P2, compression, tomes, installations sur plusieurs disquettes. Ce qui n'est pas qualifié est refusé par un message « hors profil », pas accepté en silence.
@@ -229,10 +229,10 @@ retro68_makeinstaller/
 Le `.r` commence par les constantes de chaque fichier source : taille du fork de données, taille du fork de ressources, date de création (valeur HFS brute), version lue dans `vers` 1 (0 sans `vers`, avec un avertissement) :
 
 ```c
-#define kMambaDataSize 0
-#define kMambaRsrcSize 48212
-#define kMambaCreated 0xDA4B2C00
-#define kMambaVersion 0x00708000
+#define kMyExtensionDataSize 0
+#define kMyExtensionRsrcSize 48212
+#define kMyExtensionCreated 0xDA4B2C00
+#define kMyExtensionVersion 0x00708000
 ```
 
 Les tailles des atomes et des paquets s'écrivent à partir de ces constantes ; aucune valeur sentinelle n'est cherchée après compilation. Viennent ensuite, pour chaque paquet, ses `intf`, ses atomes et son `inpk`, puis les règles du contrat : faits sur chaque fichier copié (framework 765, avec la garde de la règle 5), installation standard (framework 1, un ensemble `pickFirst` par paquet), installation personnalisée (framework 766). Les fichiers sources sont à la racine du disque de distribution, qui porte le nom du kit, sous le nom du fichier qu'ils installent. La forme exacte et ses essais sont dans la [note 13](notes/13-generation-du-script.md).
@@ -481,3 +481,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 2 novembre 2026 | Ensembles de paquets et installation standard choisie (note 24), à la demande de l'utilisateur pour le kit de Mamba ; règle 2 révisée ; § 7.1 et § 7.3 complétés, case ajoutée à A4. |
 | 2 novembre 2026 | Conditions sur la cible (note 25) : `requires` et `unless-present`, règle 4 assouplie ; P3 : AppleTalk laissé aux Network Software Installer d'Apple. |
 | 3 novembre 2026 | Disque rangé, messages groupés, version et icône de la fiche (note 26), à la demande de l'utilisateur pour le kit de Mamba ; guide du développeur dans le README. |
+| 3 novembre 2026 | Revue de publication : profil P3 décrit sans le nommer d'après Mamba, exemple du § 7.2 neutre. |
