@@ -1,6 +1,6 @@
-# 25 · Accessoires de bureau selon le System de la cible
+# 23 · Accessoires de bureau selon le System de la cible
 
-Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils, `m68k-apple-macos-gcc`). Banc des notes 18 et 19 : Snow v1.5.0 par `snow-runner` du dépôt Mamba, révision `c1023ed`. Machines :
+Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils, `m68k-apple-macos-gcc`). Banc des notes 16 et 17 : Snow v1.5.0 par `snow-runner` du dépôt Mamba, révision `c1023ed`. Machines :
 - Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 anglais avec son vrai Finder ;
 - SE/30 de 8 Mo, System 7.0.1 anglais.
 
@@ -83,9 +83,9 @@ Les deux codes portent le même bloc de paramètres, signé `'MIda'`. Il contien
   - La fonction lit `CurMap`, puis demande le nom, le volume et le dossier de ce fichier par `PBGetFCBInfo`.
   - Elle ouvre son fork de ressources en lecture seule, par un chemin à elle, sans le Resource Manager.
   - Elle y cherche le `DRVR` par nom, calcule le premier ID qu'il possède d'après l'ID qu'il porte, et lit la version.
-  - Une version illisible donne `$FFFFFFFF`, que l'Installer compare sans signe : la cible est gardée, comme pour les ressources du System ([note 18](18-ressources-du-system.md)).
+  - Une version illisible donne `$FFFFFFFF`, que l'Installer compare sans signe : la cible est gardée, comme pour les ressources du System ([note 16](16-ressources-du-system.md)).
 - `checkDeskAccessory`, la fonction de règle. Elle ouvre le System de la cible et lit sa `vers` 1.
-  - **À partir de `$07000000` :** elle cherche le nom du dossier `amnu` dans la `fld#` 0 de ce System, ce qui reprend l'ordre de recherche de l'Installer ([note 19](19-dossiers-speciaux-et-system-7.md)). Elle ouvre la valise de ce nom dans ce dossier.
+  - **À partir de `$07000000` :** elle cherche le nom du dossier `amnu` dans la `fld#` 0 de ce System, ce qui reprend l'ordre de recherche de l'Installer ([note 17](17-dossiers-speciaux-et-system-7.md)). Elle ouvre la valise de ce nom dans ce dossier.
   - **Avant `$07000000` :** elle lit le System lui-même.
   - Un fichier de ce nom sans l'accessoire compte comme version illisible.
 
@@ -124,7 +124,7 @@ Kit d'essai « DA Test » de deux paquets, « Wi-Fi » (Wi-Fi DA 1.4) et « Note
 
 Commandes, depuis ce dépôt, `$K` étant le dossier d'un cas qui contient `cible.hda` :
 - cible 6.0.8 : volume « Cible » à System Folder 6.0.8, Alarm Clock en `DRVR` 12 ;
-- cible 7.0.1 : volume « Cible » des notes 19 et 24.
+- cible 7.0.1 : volume « Cible » des notes 17 et 22.
 
 ```bash
 build/InstallerScript kit.yaml -o "DA Test Script.bin"
@@ -167,15 +167,15 @@ Chaque `snow-runner` sort avec le code 0, par fin de délai. Les cibles sont rel
 
 Le System 6.0.8 du cas neuf a ensuite été posé à la place de celui d'une copie du disque de démarrage 6.0.8, car la cible n'a pas de blocs de démarrage. Après démarrage, le menu Pomme montre Note Pad et Wi-Fi (capture). Choisi dans ce menu, Wi-Fi ouvre son menu « Wi-Fi » et sa fenêtre, qui dit « No Device Found » faute de BlueSCSI dans Snow. L'accessoire trouve donc ses ressources sous leurs nouveaux IDs.
 
-![Installation standard sous System 6.0.8, sur une cible où les deux accessoires sont déjà installés.](captures/25-a-jour-608.png)
+![Installation standard sous System 6.0.8, sur une cible où les deux accessoires sont déjà installés.](captures/23-a-jour-608.png)
 
 *Installation standard sous System 6.0.8, sur une cible où les deux accessoires sont déjà installés.*
 
-![Installation personnalisée sous System 6.0.8 : chaque accessoire listé une fois, dans le paquet pour System 6.](captures/25-personnalisee-608.png)
+![Installation personnalisée sous System 6.0.8 : chaque accessoire listé une fois, dans le paquet pour System 6.](captures/23-personnalisee-608.png)
 
 *Installation personnalisée sous System 6.0.8 : chaque accessoire listé une fois, dans le paquet pour System 6.*
 
-![Menu Pomme du System 6.0.8 après installation : Note Pad et Wi-Fi, renumérotés en 21 et 22.](captures/25-menu-pomme-608.png)
+![Menu Pomme du System 6.0.8 après installation : Note Pad et Wi-Fi, renumérotés en 21 et 22.](captures/23-menu-pomme-608.png)
 
 *Menu Pomme du System 6.0.8 après installation : Note Pad et Wi-Fi, renumérotés en 21 et 22.*
 

@@ -1,6 +1,6 @@
-# 26 · Ensembles de paquets et installation standard choisie
+# 24 · Ensembles de paquets et installation standard choisie
 
-Hôte : macOS, toolchain Retro68 locale. Banc de la [note 25](25-accessoires-de-bureau.md) : Snow v1.5.0 par `snow-runner` du dépôt Mamba, révision `c1023ed`. Machines :
+Hôte : macOS, toolchain Retro68 locale. Banc de la [note 23](23-accessoires-de-bureau.md) : Snow v1.5.0 par `snow-runner` du dépôt Mamba, révision `c1023ed`. Machines :
 - Macintosh Plus de 4 Mo, System 6.0.8 anglais avec son vrai Finder ;
 - SE/30 de 8 Mo, System 7.0.1 anglais.
 
@@ -89,7 +89,7 @@ Kit « Bundle Test », hors du dépôt :
 - **paquets :** Wi-Fi (Wi-Fi DA 1.4), Note Pad (7.0), et deux fichiers texte à la racine, Readme et Extra, en version 1.0 ;
 - **ensembles :** « Everything » (Wi-Fi, Note Pad, Readme), l'ensemble de l'installation standard, et « Readme and Extra ».
 
-Commandes de la note 25. Sous 6.0.8, avec six fichiers sur le disque, l'Installer est la troisième icône ; il est ouvert par `--double-click 255,141,55000 --double-click 267,168,58000`. Sous 7.0.1, il est ouvert par `INSTX=166 INSTY=92`. Chaque `snow-runner` sort avec le code 0.
+Commandes de la note 23. Sous 6.0.8, avec six fichiers sur le disque, l'Installer est la troisième icône ; il est ouvert par `--double-click 255,141,55000 --double-click 267,168,58000`. Sous 7.0.1, il est ouvert par `INSTX=166 INSTY=92`. Chaque `snow-runner` sort avec le code 0.
 
 | Cas | Machine, cible | Écran | Cible après |
 | --- | --- | --- | --- |
@@ -101,15 +101,15 @@ Commandes de la note 25. Sous 6.0.8, avec six fichiers sur le disque, l'Installe
 
 **Texte de l'installation standard.** Avec la description « Everything: Wi-Fi, Note Pad and Readme », la ligne « Readme » n'apparaît pas, bien que Readme soit installé. La description se termine par « Readme » et un retour chariot, exactement la ligne de Readme. Une fois la description changée, la ligne réapparaît. L'Installer 4.0.3 n'ajoute donc pas un texte déjà contenu dans la zone, retour chariot compris. Constaté en émulation, sur un cas ; le schéma le signale.
 
-![Installation personnalisée sous System 6.0.8 : les ensembles en tête, puis les paquets.](captures/26-liste-personnalisee-608.png)
+![Installation personnalisée sous System 6.0.8 : les ensembles en tête, puis les paquets.](captures/24-liste-personnalisee-608.png)
 
 *Installation personnalisée sous System 6.0.8 : les ensembles en tête, puis les paquets.*
 
-![Installation personnalisée sous System 7.0.1, Wi-Fi 1.5 sur la cible : l'ensemble qui contient Wi-Fi et le paquet Wi-Fi ne sont pas listés.](captures/26-ensemble-masque-701.png)
+![Installation personnalisée sous System 7.0.1, Wi-Fi 1.5 sur la cible : l'ensemble qui contient Wi-Fi et le paquet Wi-Fi ne sont pas listés.](captures/24-ensemble-masque-701.png)
 
 *Installation personnalisée sous System 7.0.1, Wi-Fi 1.5 sur la cible : l'ensemble qui contient Wi-Fi et le paquet Wi-Fi ne sont pas listés.*
 
-![Installation standard réduite à l'ensemble « Everything », sa description en tête.](captures/26-installation-standard-608.png)
+![Installation standard réduite à l'ensemble « Everything », sa description en tête.](captures/24-installation-standard-608.png)
 
 *Installation standard réduite à l'ensemble « Everything », sa description en tête.*
 

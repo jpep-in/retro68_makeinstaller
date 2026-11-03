@@ -1,16 +1,16 @@
-# 19 · Dossiers spéciaux, de System 7 à Mac OS 8.1
+# 17 · Dossiers spéciaux, de System 7 à Mac OS 8.1
 
 Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils), QEMU 11.1.0. Bancs : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`) ; SE/30 avec la mémoire par défaut de Snow, ROM `97221136` et ROM vidéo de la matrice de Mamba ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, pour les essais sous System 6.0.8 ; QEMU, machine `q800` (Quadra 800, 68040) de 128 Mo, ROM `F1ACAD13`, pour Mac OS 8.1. Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `431a428` et les changements que décrit cette note. Statut : exécuté en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026.
 
 ## Objet
 
-Le System Folder change avec System 7 : les extensions, tableaux de bord et préférences y ont leurs dossiers, dont le nom dépend de la langue du System. Un kit désigne ces dossiers par leur rôle (`extensions`, `control-panels`…), et InstallerScript les écrit `special-extn`, `special-ctrl`… sans aucune ressource `fld#` dans le script. Il fallait vérifier que l'Installer place lui-même chaque fichier dans le bon dossier, sous le bon nom, puis repasser sous System 7 les essais des notes 12 à 18, faits jusqu'ici sous System 6.0.8.
+Le System Folder change avec System 7 : les extensions, tableaux de bord et préférences y ont leurs dossiers, dont le nom dépend de la langue du System. Un kit désigne ces dossiers par leur rôle (`extensions`, `control-panels`…), et InstallerScript les écrit `special-extn`, `special-ctrl`… sans aucune ressource `fld#` dans le script. Il fallait vérifier que l'Installer place lui-même chaque fichier dans le bon dossier, sous le bon nom, puis repasser sous System 7 les essais des notes 10 à 16, faits jusqu'ici sous System 6.0.8.
 
 ## Ce que dit le guide
 
 Constaté dans les sources : le « Installer 4.0.3 Technical Guide », section « Installing into Special Folders », ramène les dossiers spéciaux au System Folder quand la cible porte un System antérieur à 7.0. Pour les nommer, l'Installer cherche le type du dossier dans une ressource `fld#`, dans cet ordre : script, System de la cible, Installer, System actif. Le guide conseille de ne pas mettre de `fld#` dans le script, pour que les System localisés soient servis.
 
-Le guide de l'Installer 3.4 dit autre chose : sans `fld#` dans le script, tous les dossiers spéciaux vont au System Folder. La [note 05](05-script-sources-et-versions.md) le rapportait ; il ne vaut pas pour l'Installer 4.0.3.
+Le guide de l'Installer 3.4 dit autre chose : sans `fld#` dans le script, tous les dossiers spéciaux vont au System Folder. La [note 04](04-script-sources-et-versions.md) le rapportait ; il ne vaut pas pour l'Installer 4.0.3.
 
 Les ressources `fld#` 0 lues dans les System des images essayées :
 
@@ -91,11 +91,11 @@ Le kit compte un paquet de huit fichiers : « In System Folder » (`system-folde
 
 « On Disk » est à la racine dans tous les cas. Une fois le volume démonté ou le Macintosh éteint, aucune cible ne garde «  Installer Temp ».
 
-![Sous 7.5.3, l'Installer demande de quitter les autres applications avant d'écrire sur le disque de démarrage.](captures/19-autres-applications.png)
+![Sous 7.5.3, l'Installer demande de quitter les autres applications avant d'écrire sur le disque de démarrage.](captures/17-autres-applications.png)
 
 *Sous 7.5.3, l'Installer demande de quitter les autres applications avant d'écrire sur le disque de démarrage.*
 
-![L'Installer 4.0.3 sous Mac OS 8.1, sur le disque de démarrage.](captures/19-installer-mac-os-8.png)
+![L'Installer 4.0.3 sous Mac OS 8.1, sur le disque de démarrage.](captures/17-installer-mac-os-8.png)
 
 *L'Installer 4.0.3 sous Mac OS 8.1 français, sur le disque de démarrage.*
 
@@ -111,15 +111,15 @@ Cas de [mkkit-yaml.py](../prototypes/install-test/mkkit-yaml.py), kit « Payload
 | Payload 2.0 | Payload intact ; Notes installé | Payload proposé et coché : réinstallé | |
 | Payload 3.0 | Payload 3.0 intact ; Notes installé | Payload absent de la liste, Notes seul | idem |
 
-Comme sous 6.0.8 (notes 12 et 15), le fichier remplacé garde les dates de la cible.
+Comme sous 6.0.8 (notes 10 et 13), le fichier remplacé garde les dates de la cible.
 
 ## Exemple `hello`
 
-L'exemple de la [note 17](17-add-installer-et-exemple.md), reconstruit à la révision `431a428`, s'installe sous 7.0.1 sur une cible vide. La cible relue contient « Hello Folder » et Hello (`APPL`/`MIex`, fork de ressources de 12 586 octets), sans «  Installer Temp ». Hello, lancé depuis Cible, affiche sa fenêtre.
+L'exemple de la [note 15](15-add-installer-et-exemple.md), reconstruit à la révision `431a428`, s'installe sous 7.0.1 sur une cible vide. La cible relue contient « Hello Folder » et Hello (`APPL`/`MIex`, fork de ressources de 12 586 octets), sans «  Installer Temp ». Hello, lancé depuis Cible, affiche sa fenêtre.
 
 ## Ressources du System (profil P2)
 
-Le kit de la [note 18](18-ressources-du-system.md) sur des cibles dont le System Folder porte le System et le Finder de chaque version :
+Le kit de la [note 16](16-ressources-du-system.md) sur des cibles dont le System Folder porte le System et le Finder de chaque version :
 
 | Cas | 7.0.1 | 7.5.3 | Mac OS 8.1, cible inactive |
 | --- | --- | --- | --- |
@@ -133,18 +133,18 @@ Installation dans le System actif, qui demande un redémarrage :
 
 | System | Avant l'installation | Après « Redémarrer » | Après l'extinction |
 | --- | --- | --- | --- |
-| 6.0.8, Plus, copie allégée de la note 18 | — | deux démarrages de la ROM dans le journal ; Finder | les neuf ressources ; ni « Installer Temp » ni « Installer Cleanup » |
+| 6.0.8, Plus, copie allégée de la note 16 | — | deux démarrages de la ROM dans le journal ; Finder | les neuf ressources ; ni « Installer Temp » ni « Installer Cleanup » |
 | 7.0.1, SE/30 | aucune alerte | deux démarrages de la ROM ; Finder | idem |
 | 7.5.3, SE/30 | alerte « autres applications », « Continuer » | deux démarrages de la ROM ; Finder | idem |
 | Mac OS 8.1, `q800` | le Finder quitte sans alerte ; « Redémarrer » (capture) | écran de démarrage de Mac OS, Finder | idem |
 
-![Sous Mac OS 8.1, l'installation de ressources dans le System actif demande un redémarrage.](captures/19-mac-os-8-redemarrer.png)
+![Sous Mac OS 8.1, l'installation de ressources dans le System actif demande un redémarrage.](captures/17-mac-os-8-redemarrer.png)
 
 *Sous Mac OS 8.1, l'installation de ressources dans le System actif demande un redémarrage.*
 
 ## « Installer Temp » et « Installer Cleanup »
 
-La note 18 avait trouvé sous 6.0.8, après le redémarrage, l'ancien System dans « Installer Temp » et un fichier « Installer Cleanup », même après un second démarrage. Ces essais-là arrêtaient l'émulateur sans démonter le disque. Rejoué sur la même copie allégée de System 6.0.8, avec « Shut Down » après le redémarrage, le cas ne laisse plus rien : « Installer Cleanup » fait le ménage au démarrage suivant, mais ce ménage reste dans le cache tant que le volume n'est pas démonté. Il en va de même de 7.0.1 à Mac OS 8.1.
+La note 16 avait trouvé sous 6.0.8, après le redémarrage, l'ancien System dans « Installer Temp » et un fichier « Installer Cleanup », même après un second démarrage. Ces essais-là arrêtaient l'émulateur sans démonter le disque. Rejoué sur la même copie allégée de System 6.0.8, avec « Shut Down » après le redémarrage, le cas ne laisse plus rien : « Installer Cleanup » fait le ménage au démarrage suivant, mais ce ménage reste dans le cache tant que le volume n'est pas démonté. Il en va de même de 7.0.1 à Mac OS 8.1.
 
 ## Enseignements
 
@@ -152,7 +152,7 @@ La note 18 avait trouvé sous 6.0.8, après le redémarrage, l'ancien System dan
 - **Exécuté en émulation.** Le nom d'un dossier vient de la `fld#` du System de la cible : un dossier absent est créé sous ce nom, celui de l'Installer n'est pas employé. Un script sans `fld#`, comme ceux d'InstallerScript, sert donc les System localisés.
 - **Exécuté en émulation.** Les contrats des fichiers (A0) et des ressources du System (P2) donnent les mêmes résultats sous 7.0.1, 7.5.3 et Mac OS 8.1 que sous 6.0.8.
 - **Exécuté en émulation.** Pour écrire sur le disque de démarrage, l'Installer fait quitter les autres applications : sous 7.5.3 il le demande, sous Mac OS 8.1 il quitte le Finder sans alerte, sous 7.0.1 aucune alerte n'est apparue.
-- **Exécuté en émulation.** Après une installation dans le System actif et le redémarrage, « Installer Cleanup » retire « Installer Temp » et se retire lui-même, de 6.0.8 à Mac OS 8.1. Le constat contraire de la note 18 venait du banc.
+- **Exécuté en émulation.** Après une installation dans le System actif et le redémarrage, « Installer Cleanup » retire « Installer Temp » et se retire lui-même, de 6.0.8 à Mac OS 8.1. Le constat contraire de la note 16 venait du banc.
 - **Exécuté en émulation.** Sous émulation, une cible ne se relit qu'après son démontage ou l'extinction : sous System 7, la sortie de l'Installer ne suffit pas.
 
 ## Limites
@@ -162,7 +162,7 @@ La note 18 avait trouvé sous 6.0.8, après le redémarrage, l'ancien System dan
 - La cible localisée « (cible) » est simulée par une `fld#` réécrite ; seul Mac OS 8.1 est un System localisé réel. Aucun System 7 français n'a été essayé.
 - L'application qui provoque l'alerte de 7.5.3 n'est pas établie ; l'image affiche une note de Stickies au démarrage.
 - `special-font`, `special-prnt` et les dossiers propres à 7.5 et 8 (« Shutdown Items », « Launcher Items »…) ne sont pas proposés par le schéma et n'ont pas été essayés.
-- La place demandée pour une installation dans le System actif n'a été mesurée que sous 6.0.8 (note 18) : les disques de démarrage de ces essais avaient beaucoup de place.
+- La place demandée pour une installation dans le System actif n'a été mesurée que sous 6.0.8 (note 16) : les disques de démarrage de ces essais avaient beaucoup de place.
 - Chaque cas a tourné une fois, avec des clics ou des touches à instants fixes ; chaque résultat a été vérifié par la relecture du disque après son démontage ou l'extinction.
 
 ## Révisions

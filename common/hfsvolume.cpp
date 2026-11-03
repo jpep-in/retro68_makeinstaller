@@ -106,10 +106,19 @@ void HfsVolume::close()
         throw hfsError("unmount");
 }
 
-void HfsVolume::writeFile(const MacFile& file)
+namespace {
+
+std::string inFolder(const std::string& folder, const std::string& name)
+{
+    return ":" + (folder.empty() ? "" : folder + ":") + name;
+}
+
+} // namespace
+
+void HfsVolume::writeFile(const MacFile& file, const std::string& folder)
 {
     checkHfsName(file.name);
-    const std::string path = ":" + file.name;
+    const std::string path = inFolder(folder, file.name);
     const std::string shown = "\"" + macRomanToUtf8(file.name) + "\"";
 
     // The real type and creator go in with the other attributes below:
@@ -153,9 +162,9 @@ void HfsVolume::writeFile(const MacFile& file)
     }
 }
 
-MacFile HfsVolume::readFile(const std::string& name)
+MacFile HfsVolume::readFile(const std::string& name, const std::string& folder)
 {
-    const std::string path = ":" + name;
+    const std::string path = inFolder(folder, name);
     const std::string shown = "\"" + macRomanToUtf8(name) + "\"";
     hfsfile* f = hfs_open(vol_, path.c_str());
     if (!f)
@@ -186,6 +195,69 @@ MacFile HfsVolume::readFile(const std::string& name)
     file.created = hfsDate(ent.crdate);
     file.modified = hfsDate(ent.mddate);
     return file;
+}
+
+void HfsVolume::makeFolder(const std::string& name, std::int16_t v, std::int16_t h, const FinderWindow* window)
+{
+    checkHfsName(name);
+    const std::string path = ":" + name, shown = "\"" + macRomanToUtf8(name) + "\"";
+    if (hfs_mkdir(vol_, path.c_str()) == -1) {
+        if (errno == EEXIST)
+            throw Error(shown + ": a file or folder of that name (case ignored) is already on the volume");
+        throwWriteError(shown);
+    }
+    if (!window)
+        return;
+    hfsdirent ent;
+    if (hfs_stat(vol_, path.c_str(), &ent) == -1)
+        throw hfsError(shown);
+    ent.fdflags = static_cast<short>(ent.fdflags | HFS_FNDR_HASBEENINITED);
+    ent.fdlocation.v = v;
+    ent.fdlocation.h = h;
+    ent.u.dir.rect = {window->top, window->left, window->bottom, window->right};
+    if (hfs_setattr(vol_, path.c_str(), &ent) == -1)
+        throw hfsError(shown);
+}
+
+void HfsVolume::setIconViews(const std::string& image)
+{
+    // Inside Macintosh: Files, 2-61 to 2-75: master directory block at byte
+    // 1024; catalog leaf nodes chained from the header node; frView at byte
+    // 14 of the DInfo, itself at byte 22 of a folder record.
+    constexpr std::uint16_t kByIcon = 0x0100;
+    std::vector<std::uint8_t> v = readFileBytes(image);
+    auto get16 = [&](std::size_t at) { return static_cast<std::uint32_t>(v.at(at) << 8 | v.at(at + 1)); };
+    auto get32 = [&](std::size_t at) { return get16(at) << 16 | get16(at + 2); };
+    const std::size_t mdb = 1024;
+    const std::uint32_t blockSize = get32(mdb + 0x14);
+    const std::size_t catalog = 512 * get16(mdb + 0x1C) + std::size_t(get16(mdb + 0x96)) * blockSize;
+    const std::size_t extent = std::size_t(get16(mdb + 0x98)) * blockSize;
+    const std::uint32_t nodeSize = get16(catalog + 32);
+    for (std::uint32_t leaf = get32(catalog + 24); leaf;) {
+        if ((leaf + 1) * std::size_t(nodeSize) > extent)
+            throw Error(image + ": the catalog goes beyond its first extent");
+        const std::size_t node = catalog + std::size_t(leaf) * nodeSize;
+        for (std::uint32_t k = 0, count = get16(node + 10); k < count; ++k) {
+            const std::size_t key = node + get16(node + nodeSize - 2 - 2 * k);
+            const std::size_t record = key + 1 + v.at(key) + (1 + v.at(key)) % 2; // the key, padded to a word
+            if (v.at(record) == 1 && get16(record + 36) == 0) {                  // a folder without a view
+                v.at(record + 36) = kByIcon >> 8;
+                v.at(record + 37) = kByIcon & 0xFF;
+            }
+        }
+        leaf = get32(node);
+    }
+    writeFileBytes(image, v);
+}
+
+void HfsVolume::setRootWindow(const FinderWindow& window)
+{
+    hfsdirent ent;
+    if (hfs_stat(vol_, ":", &ent) == -1)
+        throw hfsError("root folder");
+    ent.u.dir.rect = {window.top, window.left, window.bottom, window.right};
+    if (hfs_setattr(vol_, ":", &ent) == -1)
+        throw hfsError("root folder");
 }
 
 } // namespace makeinstaller

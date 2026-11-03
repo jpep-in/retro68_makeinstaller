@@ -1,10 +1,10 @@
-# 11 · Paquets parents, atomes partagés, dialogue de version et `invc`
+# 09 · Paquets parents, atomes partagés, dialogue de version et `invc`
 
 Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (volume « System 6.0.8 ») pour la plupart des essais ; System 6.0.7 sur Plus, System 6.0.8 et 7.0.1 sur SE/30 pour quelques-uns ; Installer 4.0.3 français (System 7.5) du corpus ; Retro68 GCC 12.2.0 pour le code 68000. Statut : exécuté sur l'hôte et en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A2 de [PLAN.md](../PLAN.md).
 
 ## Objet
 
-Vérifier les points du contrat de protection que la [note 10](10-format-4-et-comparaison-par-version.md) laissait ouverts :
+Vérifier les points du contrat de protection que la [note 08](08-format-4-et-comparaison-par-version.md) laissait ouverts :
 
 - un paquet parent qui regroupe un composant plus ancien et un composant plus récent que la cible ;
 - un atome partagé par un paquet masqué et un paquet visible ;
@@ -48,17 +48,17 @@ Cas `p` : le paquet « Kit » regroupe les sous-paquets « Alpha » (copie d'Alp
 
 En installation personnalisée, la liste ne montre d'abord que « Kit », replié. Déplié, il montre « Alpha » et « Beta » avec leurs cases : la règle qui juge Alpha à jour n'empêche pas l'Installer de l'ajouter sous son parent, comme l'annonce le Technical Guide (ligne 1671). « Alpha » n'apparaît pas au premier niveau, ce que la règle commandait.
 
-![Paquet « Kit » déplié : « Alpha » apparaît malgré la règle qui le juge à jour.](captures/11-kit-deplie.png)
+![Paquet « Kit » déplié : « Alpha » apparaît malgré la règle qui le juge à jour.](captures/09-kit-deplie.png)
 
 *Paquet « Kit » déplié : « Alpha » apparaît malgré la règle qui le juge à jour.*
 
 Après « Installer », l'Installer affiche un dialogue avant toute écriture. Il nomme le fichier et le disque, dit que la version présente est plus récente, et propose trois boutons : « Plus récent » conserve le fichier, « Plus ancien » le remplace, « Annuler » laisse le disque intact. « Annuler » est le bouton par défaut.
 
-![Dialogue « Plus récent, Plus ancien, Annuler », affiché avant toute écriture.](captures/11-dialogue-plus-recent.png)
+![Dialogue « Plus récent, Plus ancien, Annuler », affiché avant toute écriture.](captures/09-dialogue-plus-recent.png)
 
 *Dialogue « Plus récent, Plus ancien, Annuler », affiché avant toute écriture.*
 
-Après remplacement, Beta garde les dates de création et de modification de l'ancien fichier (2000), comme dans les notes 09 et 10. Les installations se terminent par « L'installation a réussi » ; après « Annuler », l'Installer annonce que l'installation est annulée et que le disque est intact, ce que la relecture confirme.
+Après remplacement, Beta garde les dates de création et de modification de l'ancien fichier (2000), comme dans les notes 07 et 08. Les installations se terminent par « L'installation a réussi » ; après « Annuler », l'Installer annonce que l'installation est annulée et que le disque est intact, ce que la relecture confirme.
 
 ### Atome partagé
 
@@ -85,11 +85,11 @@ Avec `--rule`, le framework de l'installation standard commence par la règle 11
 | i4 | `vers` 1.0, sans `'Mvrs'` | `invc` 128 | « Payload: version unreadable, left as it is. » (capture ci-dessous) | Payload conservé, Notes installé |
 | i5 | `vers` 1.0, sans `'Mvrs'` | `vers` 1 (sans `invc`), qui jugerait la cible ancienne | même message | **Payload conservé**, Notes installé |
 
-![Cas i4 : message de la fonction de règle dans l'écran de l'installation standard.](captures/11-regle-version-illisible.png)
+![Cas i4 : message de la fonction de règle dans l'écran de l'installation standard.](captures/09-regle-version-illisible.png)
 
 *Cas i4 : message de la fonction de règle dans l'écran de l'installation standard.*
 
-Le cas i5 isole la règle : sans elle, l'atome aurait remplacé la cible, comme dans le cas v3 de la note 10.
+Le cas i5 isole la règle : sans elle, l'atome aurait remplacé la cible, comme dans le cas v3 de la note 08.
 
 ### `infs` en cible
 
@@ -109,14 +109,14 @@ Ces essais passent par le lanceur propre au projet ([snow-install.sh](../prototy
 
 | Essai | Machine, System | Observé |
 | --- | --- | --- |
-| Réinstallation (cible : disque laissé par la première installation standard) | Plus, 6.0.8 | réussie sans alerte ; Alpha 3.0 conservé, Beta 2.0 en place (à version égale, l'atome le remplace par un fichier identique, note 10, cas v4), l'atome de suppression d'un Obsolete déjà absent ne provoque aucune erreur |
+| Réinstallation (cible : disque laissé par la première installation standard) | Plus, 6.0.8 | réussie sans alerte ; Alpha 3.0 conservé, Beta 2.0 en place (à version égale, l'atome le remplace par un fichier identique, note 08, cas v4), l'atome de suppression d'un Obsolete déjà absent ne provoque aucune erreur |
 | Installation standard | SE/30, 6.0.8 | identique au Plus |
 | Installation standard | Plus, 6.0.7 | même résultat sur Alpha, Beta et Obsolete ; mais l'Installer a laissé sur la cible un dossier « Installer Temp », dans un « Dossier Système » qu'il a créé, avec l'ancien Beta et Obsolete (voir plus bas) |
 | Installation standard | SE/30, 7.0.1 | l'Installer propose le disque de démarrage « Macintosh HD » comme destination, et non « Cible » ; « Installer » donne une alerte : le fichier source « Alpha » de ce disque serait écrasé, l'installation ne peut se poursuivre (capture ci-dessous). Rien n'est écrit. |
 | Installation standard, « Lecteur » pour choisir « Cible » | SE/30, 7.0.1 | identique au Plus en 6.0.8 ; aucun « Installer Temp » restant |
 | Cas i1 et i3 (`invc`), « Lecteur » | SE/30, 7.0.1 | i1 remplacé, i3 conservé, Notes installé : comme sur le Plus |
 
-![System 7.0.1 : alerte de conflit, le fichier source serait écrasé.](captures/11-conflit-disque-source.png)
+![System 7.0.1 : alerte de conflit, le fichier source serait écrasé.](captures/09-conflit-disque-source.png)
 
 *System 7.0.1 : alerte de conflit, le fichier source serait écrasé.*
 
@@ -160,5 +160,5 @@ Le ménage se fait donc quand l'Installer quitte. Sous 6.0.7, il n'a pas eu lieu
 | Date | Révision |
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
-| 1er novembre 2026 | Les images de System 6.0.7 et 7.0.1 de la matrice de Mamba étaient dites françaises : leur System porte le code de région 0 (États-Unis) dans sa ressource `vers` 1, et le Finder de 7.0.1 a des menus anglais ([note 19](19-dossiers-speciaux-et-system-7.md)). Seul l'Installer est français. La langue du Finder de 6.0.7 n'a pas été relue. |
-| 1er novembre 2026 | « Installer Temp » sous 6.0.7 : rejoué depuis le vrai Finder et relu après l'extinction, il ne reste pas ; le constat venait du banc ([note 24](24-questions-ouvertes.md)). |
+| 1er novembre 2026 | Les images de System 6.0.7 et 7.0.1 de la matrice de Mamba étaient dites françaises : leur System porte le code de région 0 (États-Unis) dans sa ressource `vers` 1, et le Finder de 7.0.1 a des menus anglais ([note 17](17-dossiers-speciaux-et-system-7.md)). Seul l'Installer est français. La langue du Finder de 6.0.7 n'a pas été relue. |
+| 1er novembre 2026 | « Installer Temp » sous 6.0.7 : rejoué depuis le vrai Finder et relu après l'extinction, il ne reste pas ; le constat venait du banc ([note 22](22-installer-4-0-memoire-et-disque-sans-system.md)). |

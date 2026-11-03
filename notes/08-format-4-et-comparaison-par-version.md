@@ -1,4 +1,4 @@
-# 10 · Format 4 : codec, installation et comparaison par version
+# 08 · Format 4 : codec, installation et comparaison par version
 
 Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (volume « System 6.0.8 »), Installer 4.0.3 français (System 7.5) du corpus. Statut : exécuté sur l'hôte et en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A1-4x de [PLAN.md](../PLAN.md).
 
@@ -49,11 +49,11 @@ Installation personnalisée avec le framework 766 :
 | c2 | `vers` 3.0 | vide (capture ci-dessous) |
 | c3 | `vers` 1.0 | « Payload », case à cocher (capture ci-dessous) |
 
-![Cas c2 : cible en 3.0, liste de l'installation personnalisée vide.](captures/10-custom-cible-plus-recente.png)
+![Cas c2 : cible en 3.0, liste de l'installation personnalisée vide.](captures/08-custom-cible-plus-recente.png)
 
 *Cas c2 : cible en 3.0, liste de l'installation personnalisée vide.*
 
-![Cas c3 : cible en 1.0, « Payload » proposé avec sa case à cocher.](captures/10-custom-cible-plus-ancienne.png)
+![Cas c3 : cible en 1.0, « Payload » proposé avec sa case à cocher.](captures/08-custom-cible-plus-ancienne.png)
 
 *Cas c3 : cible en 1.0, « Payload » proposé avec sa case à cocher.*
 
@@ -70,11 +70,11 @@ Installation personnalisée avec le framework 766 :
 - Un seul fichier, un seul paquet ; aucun paquet parent, aucun atome partagé, aucune ressource du System.
 - Le dialogue « Newer, Older or Cancel » de l'installation personnalisée n'a pas été déclenché (le paquet était masqué).
 - `invs` absent ; `infs` employé comme cible avec l'Installer 4.0.3 non essayé ; System 6.0.7, SE/30 et System 7 non essayés.
-- Après remplacement, l'Installer 4.0.3 garde la date de création de l'ancien fichier (comme dans la [note 09](09-premieres-installations-et-dates.md)).
+- Après remplacement, l'Installer 4.0.3 garde la date de création de l'ancien fichier (comme dans la [note 07](07-premieres-installations-et-dates.md)).
 
 ## Révisions
 
 | Date | Révision |
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
-| 31 octobre 2026 | Les limites sur le paquet parent, l'atome partagé, le dialogue, l'`infs` en cible, System 6.0.7, le SE/30 et System 7.0.1 sont levées par la [note 11](11-paquets-dialogue-et-invc.md), qui vérifie aussi un `invc` réel. `run-cases.sh` passe désormais par `snow-install.sh` ; les essais de cette note ont été faits avec `scripts/snow-bench.sh` de Mamba. |
+| 31 octobre 2026 | Les limites sur le paquet parent, l'atome partagé, le dialogue, l'`infs` en cible, System 6.0.7, le SE/30 et System 7.0.1 sont levées par la [note 09](09-paquets-dialogue-et-invc.md), qui vérifie aussi un `invc` réel. `run-cases.sh` passe désormais par `snow-install.sh` ; les essais de cette note ont été faits avec `scripts/snow-bench.sh` de Mamba. |

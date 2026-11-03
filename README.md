@@ -1,18 +1,245 @@
 # retro68_makeinstaller
 
-Outillage pour Retro68 qui produit des installeurs Macintosh classiques (System 6.0.7 et plus récent) : un script de l'Installer d'Apple généré depuis la description d'un kit en YAML, et une image disque contenant l'Installer, le script et les fichiers à installer.
+[Français](README.fr.md)
 
-État : étude faite ; sémantique de l'Installer 4.0.3 vérifiée sous émulation sur Plus et SE/30, de System 6.0.7 à 7.0.1 (étape A2, [note 11](notes/11-paquets-dialogue-et-invc.md)) ; couche fichier en C++17 (étape A3, [note 13](notes/13-couche-fichier-macbinary-hfs.md)) ; contrat de protection approuvé et vérifié (étape A0, [note 12](notes/12-contrat-a0-meme-version-et-sans-vers.md), [registre de provenance](PROVENANCE.md)) ; InstallerScript écrit, compile et contrôle le script d'un kit (étape A4, [note 15](notes/15-generation-du-script.md)) ; MakeInstaller en fait le disque de distribution, d'où l'on installe depuis le Finder (étape A5, [note 16](notes/16-disque-de-distribution.md)) ; `add_installer()` les relie à la construction d'un projet Retro68, dont une application d'exemple, installée puis lancée depuis le disque cible (étape A6, [note 17](notes/17-add-installer-et-exemple.md)) ; un kit peut aussi installer des ressources dans le System, sans remplacer une version plus récente (étape A7, première partie, [note 18](notes/18-ressources-du-system.md)) ; installations repassées sous System 7.0.1, 7.5.3 et Mac OS 8.1, où l'Installer range chaque fichier dans le dossier spécial du System de la cible, sous le nom de sa langue ([note 19](notes/19-dossiers-speciaux-et-system-7.md)) ; un écran d'accueil facultatif, noir et blanc et couleur ([note 21](notes/21-ecran-d-accueil.md)) ; une fiche par paquet en installation personnalisée ([note 22](notes/22-fiche-d-un-paquet.md)) ; un System minimal vérifié sur le disque cible ([note 23](notes/23-version-minimale-du-system.md)) ; un accessoire de bureau installé dans le System avant System 7 et dans le menu Pomme ensuite, sans remplacer une version plus récente ([note 25](notes/25-accessoires-de-bureau.md)) ; des ensembles de paquets nommés, dont celui de l'installation standard ([note 26](notes/26-ensembles-de-paquets.md)) ; un fichier exigé sur la cible avant toute installation, et des paquets écartés par la présence d'un fichier ([note 27](notes/27-conditions-sur-la-cible.md)) ; vérifiés sous émulation. Plan : [PLAN.md](PLAN.md).
+Tools for Retro68 that build classic Macintosh installers, for System 6, System 7 and later. InstallerScript writes the script of Apple's Installer from the description of a kit in YAML; MakeInstaller assembles the Installer, the script and the files to install into a disk image; the CMake function `add_installer()` ties both to the build of a project. The development plan is [PLAN.md](PLAN.md), in French, as are the [notes](notes/).
 
-| Dossier | Contenu |
+## Repository content
+
+| Folder | Contents |
 | --- | --- |
-| [notes](notes/) | études et essais déjà menés, avec leur méthode et leurs limites ; sources et liens dans la [note 01](notes/01-references.md) |
-| [common](common/), [tests](tests/) | couche commune des outils en C++17 (MacBinary II, MacRoman, volumes HFS par libhfs) et ses tests |
-| [InstallerScript](InstallerScript/), [schema](schema/) | kits en YAML : lecture, validation par leur JSON Schema, script de l'Installer écrit en Rez puis compilé |
-| [RIncludes](RIncludes/) | types Rez des ressources de script, vérifiés sur les octets des scripts d'Apple |
-| [functions](functions/) | code 68000 des scripts, compilé par Retro68 à la construction et intégré à InstallerScript : lecture de la version d'une ressource du System ou d'un accessoire de bureau |
-| [MakeInstaller](MakeInstaller/) | disque de distribution d'un kit : Installer, script et fichiers sur un volume HFS, en `.dsk` ou en image partitionnée `.hda` |
-| [cmake](cmake/), [examples](examples/) | fonction CMake `add_installer()` pour les projets Retro68 ; `hello`, une application et son kit, de la construction à l'installation ; `sample`, un kit qui montre les clés du schéma |
-| [prototypes](prototypes/) | outils Python d'étude : codec des scripts, MacBinary, décompression `dcmp` 2 et 3, téléchargement depuis discmaster, banc d'installation sous Snow (`install-test/`, avec des fonctions `invc` et de règle en C pour Retro68) |
+| [notes](notes/) | studies and trials already carried out, with their method and limits; sources and links in [note 01](notes/01-references.md) |
+| [common](common/), [tests](tests/) | shared layer of the tools in C++17 (MacBinary II, MacRoman, HFS volumes through libhfs) and its tests |
+| [InstallerScript](InstallerScript/), [schema](schema/) | kits in YAML: reading, validation against their JSON Schema, Installer script written in Rez then compiled |
+| [RIncludes](RIncludes/) | Rez types of the script resources, checked against the bytes of Apple's scripts |
+| [functions](functions/) | 68000 code of the scripts, compiled by Retro68 during the build and built into InstallerScript: reading the version of a System resource or of a desk accessory |
+| [MakeInstaller](MakeInstaller/) | distribution disk of a kit: Installer, script and files on an HFS volume, as a `.dsk` or a partitioned `.hda` image |
+| [cmake](cmake/), [examples](examples/) | the CMake function `add_installer()` for Retro68 projects; `hello`, an application and its kit, from the build to the installation; `sample`, a kit that shows the keys of the schema |
+| [prototypes](prototypes/) | Python study tools: script codec, MacBinary, `dcmp` 2 and 3 decompression, download from discmaster, installation bench under Snow (`install-test/`, with `invc` and rule functions in C for Retro68) |
 
-Aucun binaire d'Apple n'est destiné à être publié : l'Installer est fourni par l'utilisateur.
+## Developer guide
+
+This guide describes how to build an installer for the files of a Retro68 project. Each section refers to the note that establishes the behaviour it describes.
+
+### Requirements
+
+Building the tools requires an installed Retro68 toolchain, which provides `Rez`, `libhfs` and the `m68k-apple-macos-gcc` compiler for the 68000 functions of the scripts. It also requires the yaml-cpp and valijson libraries, which read and validate the kits, and Python 3 for the tests. The repository does not contain Apple's Installer: the developer supplies Installer 4.0.3 in MacBinary. A `.hda` image, for a BlueSCSI or for Snow, also requires a partitioned image whose SCSI driver MakeInstaller copies.
+
+```bash
+brew install yaml-cpp valijson
+cmake -S . -B build -DRETRO68_TOOLCHAIN=<Retro68 toolchain>
+cmake --build build && ctest --test-dir build --output-on-failure
+```
+
+The build places `InstallerScript` and `MakeInstaller` in the `build` folder.
+
+### Kit description
+
+A kit is a YAML file validated by the JSON Schema [schema/macinstaller.schema.json](schema/macinstaller.schema.json). InstallerScript validates each kit against this schema before writing the script, and reports each error with its line and column. The editor uses the same schema: with the line `# yaml-language-server: $schema=…` at the top of the kit, CLion and Visual Studio Code (with Red Hat's YAML extension) complete the keys, show their description on hover and underline invalid values while typing ([note 12](notes/12-kit-yaml-et-schema.md)).
+
+The kit of [examples/hello](examples/hello/kit.yaml) installs an application in a folder at the root of the target disk:
+
+```yaml
+# yaml-language-server: $schema=../../schema/macinstaller.schema.json
+name: Hello Kit
+packages:
+  - name: Hello
+    description: Hello 1.0, an application built with Retro68.
+    files:
+      - { name: Hello, source: Hello.bin, folder: target-disk, path: Hello Folder }
+```
+
+The `name` key gives the name of the distribution disk, on which the script looks for its sources. The [examples/sample](examples/sample/kit.yaml) kit shows all the keys.
+
+### Packages and files
+
+Each package is a checkbox of Custom Install. It has a name, a description, the list of the files it copies and, where needed, resources to place in the System, files to delete and an information window. A file is described by its name on the target, its source in MacBinary, its destination folder and, if needed, a path of subfolders:
+
+```yaml
+packages:
+  - name: Tools
+    description: My Tools 1.2
+    restart: true                       # asks for a restart after installing
+    files:
+      - { name: My Tools, source: MyTools.bin, folder: control-panels }
+      - { name: Tools Help, source: Help.bin, folder: target-disk, path: My Tools:Help }
+    remove:                             # deleted when the package is installed
+      - { name: My Tools (old), folder: control-panels }
+```
+
+The destination folders are `target-disk`, the root of the target, `system-folder`, `extensions`, `control-panels`, `preferences`, `apple-menu-items` and `startup-items`. The Installer places each file in the special folder of the target's System, under the name that the language of that System gives it. Under System 6, all these folders are the System Folder ([note 17](notes/17-dossiers-speciaux-et-system-7.md)). The schema also knows `application` and `fonts`, which InstallerScript does not support yet.
+
+The `remove` key deletes files when the package is installed, for example an older version saved under another name. The `restart` key asks for a restart after the installation, when the package changes the active System Folder.
+
+### System resources
+
+A package can place resources in the System of the target. Each resource is described by its type, its ID, its name, its source and the location of its version:
+
+```yaml
+packages:
+  - name: My Driver
+    resources:
+      - type: DRVR
+        id: 62
+        name: .ENET0
+        source: MyDriver.bin
+        version: after-driver-name      # the version follows the driver's name
+        by-name: true                   # replaces the installed .ENET0, whatever its ID
+```
+
+The value `after-driver-name` reads the version after the name of a `DRVR`; the value `in-header` reads it in the header of a code resource in AppleTalk's format. With `by-name`, the installation replaces the resource of the same name, whatever its ID ([note 16](notes/16-ressources-du-system.md)).
+
+### Desk accessories
+
+InstallerScript recognizes a desk accessory in a file for `apple-menu-items` that contains a `DRVR` whose name starts with a null byte:
+
+```yaml
+packages:
+  - name: Clock DA
+    files:
+      - { name: Clock, source: Clock DA.bin, folder: apple-menu-items }
+```
+
+The Installer then places the accessory in the System before System 7, with the resources it owns, and in the Apple Menu Items folder from System 7 on. A desk accessory must be alone in its package ([note 23](notes/23-accessoires-de-bureau.md)).
+
+### Protection of existing components
+
+The installer never replaces a component newer than the kit's. This rule is the contract of section 3 of [PLAN.md](PLAN.md), checked in [note 10](notes/10-contrat-a0-meme-version-et-sans-vers.md). A file already on the target is replaced only if its `vers` 1 resource is older than the source's; a newer file, or one without `vers`, stays in place. The same rule applies to System resources, on the version read at the location that the `version` key gives. A source without a `vers` 1 resource is installed only where it is missing, and InstallerScript reports it with a warning. Each delivered file must therefore carry a `vers` 1 resource, and its version must advance with each release.
+
+### Easy Install and Custom Install
+
+Easy Install shows one line per installed package: the package's description, or its name if the kit gives none. An empty description adds no line; it suits a package that another package's line already covers. The window shows about six lines; beyond them, the Installer ends the list with "and other software.". Bundles (`bundles`) group packages under a name and appear at the top of Custom Install, and the `easy-install` key names the bundle that Easy Install installs:
+
+```yaml
+easy-install: Everything
+packages:
+  - { name: My App, description: "• My App version 1.0", files: [...] }
+  - { name: My Driver, description: "• My Driver version 2.1", resources: [...] }
+  - { name: Driver Shell, description: "", resources: [...] }    # no line
+bundles:
+  - name: Everything
+    description: Click Install to place  # opens the list of Easy Install
+    packages: [My App, My Driver, Driver Shell]
+```
+
+Apple's scripts open the list with the sentence "Click Install to place", followed by one bullet per item; the example follows this layout ([note 24](notes/24-ensembles-de-paquets.md)).
+
+### Information window of a package
+
+The `about` key creates the window that the "i" button opens in Custom Install:
+
+```yaml
+packages:
+  - name: My App
+    about:
+      text: |
+        My App shows the time. Open it from the Apple menu.
+      version: "1.0"             # otherwise, the version of the first installed file
+      date: 2026-11-01
+      memory: 64                 # KB
+      icon: { source: MyApp.bin, id: 128 }   # the file's icon, in colour if it has one
+```
+
+The window shows the kit's text, and the version, date, memory and icon when the kit gives them. Without a version in the kit, it shows the version of the first file that the package installs. The `icon` key copies the `ICN#`, `icl4` and `icl8` of the source file ([note 20](notes/20-fiche-d-un-paquet.md), [note 26](notes/26-disque-range-et-messages.md)).
+
+### Conditions on the target disk
+
+The `min-system` key sets the oldest accepted System version. On an older target, the Installer shows a message and dims the Install button ([note 21](notes/21-version-minimale-du-system.md)):
+
+```yaml
+min-system: "6.0.7"
+```
+
+The `requires` key demands a file, at a given version or later, before anything is installed. Its `message` tells the user which component to install first, and the `before-system` key limits the check to Systems older than a version. In this message, the Installer replaces `^0` with the name of the target disk; it does not do so in the lines of Easy Install:
+
+```yaml
+requires:
+  - name: AppleTalk
+    folder: system-folder
+    version: "58.0"
+    before-system: "7.0"                # checked under System 6 only
+    message: "The selected disk named '^0' needs AppleTalk 58 first."
+```
+
+The `unless-present` key leaves a package out when a file is present on the target, for example a component that another component replaces. The `label` key gives the name under which the message refers to that file ([note 25](notes/25-conditions-sur-la-cible.md)):
+
+```yaml
+packages:
+  - name: MacTCP
+    unless-present:
+      - { name: Open Transport Library, folder: extensions, label: Open Transport }
+```
+
+InstallerScript writes only one message per reason for leaving packages out, after the lines of the packages, and it leaves out an already installed package without a message.
+
+### Splash screen
+
+The `splash` key declares the screen that the Installer shows when it opens:
+
+```yaml
+splash:
+  black-and-white: Splash.pict          # at most 433 × 220 pixels
+  color: Splash colour.pict             # on screens of 16 colours or more
+```
+
+The black-and-white picture is a PICT preceded by the 512-byte header that drawing programs and ImageMagick write. The colour picture, optional, replaces it on screens of 16 colours or more; the colours of the system palette give the best result. Any text must be drawn in the picture ([note 19](notes/19-ecran-d-accueil.md)).
+
+### Distribution disk
+
+MakeInstaller writes an HFS volume named after the kit that contains the Installer, the script and the sources. It produces a `.dsk` image, or a partitioned `.hda` image when the `--driver-from` option gives it a driver, then reads the volume back before publishing it ([note 14](notes/14-disque-de-distribution.md)). The `disk` key organizes this volume ([note 26](notes/26-disque-range-et-messages.md)):
+
+```yaml
+disk:
+  folder: Installer Files                     # folder of the sources
+  documents: [{ name: Read Me, source: Read Me.txt }]
+  folders: [Extras]                           # empty folders, filled by another tool
+  icons:                                      # rows of icons in the disk's window
+    - [Installer, Hello Kit Script, Read Me]
+    - [Extras, Installer Files]
+```
+
+The `folder` key places the sources in a folder at the root. A `.txt` document in UTF-8 becomes a TeachText document in MacRoman; any other document is read as MacBinary. The `icons` key arranges the icons of the root, from top to bottom and from left to right, and every item of the root must appear in it. These names are the names on the disk: the Installer keeps the name of its MacBinary header, "Installer" for Apple's, whatever the name of the file given to `--installer`, and the script takes the name of its file without the `.bin` extension. The windows open by icon, sized to their rows, and the sources are arranged three per row in their folder.
+
+### Command-line build
+
+```bash
+build/InstallerScript kit.yaml -o "Hello Kit Script.bin" --sources <folder of the sources>
+build/InstallerScript --check "Hello Kit Script.bin"
+build/MakeInstaller kit.yaml --installer "Installer 4.0.3.bin" --script "Hello Kit Script.bin" \
+    -o "Hello Kit.dsk" --sources <folder of the sources> [--size 800K]
+build/MakeInstaller ... -o "Hello Kit.hda" --driver-from <partitioned image>
+```
+
+Both tools look for relative sources in each `--sources` folder, in order, and otherwise beside the kit. InstallerScript writes the Rez source of the script beside the script, or where `--rez` says. The `--check` option checks an existing script against the rules of [note 13](notes/13-generation-du-script.md). Without `--size`, MakeInstaller gives the volume the smallest size that holds the files, with a minimum of 800 KB.
+
+InstallerScript exits with code 0 on success, 1 if Rez fails, 2 if the script breaks its rules and 3 if an input is invalid. MakeInstaller exits with code 0 on success, 2 if the script no longer matches the kit or its sources and 3 if an input is invalid.
+
+### CMake integration
+
+The `add_installer()` function ties InstallerScript and MakeInstaller to the build of a Retro68 project:
+
+```cmake
+list(APPEND CMAKE_MODULE_PATH <retro68_makeinstaller>/cmake)
+include(add_installer)
+add_application(Hello hello.c hello.r CREATOR MIex)
+add_installer(HelloKit KIT kit.yaml SCRIPT "Hello Kit Script.bin" DEPENDS Hello_APPL)
+```
+
+The path of Apple's Installer, like the path of the tools, is a CMake cache variable that belongs to the build machine, never to the project. The following configuration builds the Hello example with both disks:
+
+```bash
+cmake -S examples/hello -B build-hello \
+    -DCMAKE_TOOLCHAIN_FILE=<Retro68 toolchain>/m68k-apple-macos/cmake/retro68.toolchain.cmake \
+    -DMAKEINSTALLER_TOOLS=$PWD/build \
+    -DAPPLE_INSTALLER="$HOME/Mac/Installer 4.0.3.bin" \
+    -DMAKEINSTALLER_DRIVER_FROM="$HOME/Mac/boot608.hda"
+cmake --build build-hello
+```
+
+The `HelloKit_INSTALLER` target then writes the script, then `HelloKit.dsk` and `HelloKit.hda`, in the build folder. Without `APPLE_INSTALLER`, it writes the script only; the `MAKEINSTALLER_STRICT` option then makes the configuration fail ([note 15](notes/15-add-installer-et-exemple.md)).
+
+### Verification
+
+An installer is checked by opening the Installer from the Finder, with the distribution disk attached beside the target disk. The bench in [prototypes/install-test](prototypes/install-test/) automates this trial under Snow; its method is described in notes 07 to 10. The target disk must be read back only after it is unmounted or the Macintosh is shut down, because its last writes may stay in the volume's cache. When a package depends on the presence of Open Transport, the trial also covers a target that has it.
+
+No Apple binary is meant to be published: the Installer is supplied by the user.

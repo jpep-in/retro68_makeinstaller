@@ -362,7 +362,7 @@ def case_policy(out, target, only=None, guard=False):
     }
     if guard:
         # checkFileContainsRsrcByID and checkFileVersion create an empty
-        # resource fork on a target that has none (note 12): a rule stops at
+        # resource fork on a target that has none (note 10): a rule stops at
         # its first false clause, so checkFileRsrcForkExists goes first.
         for i in (1500, 1503, 1504):
             res[("inrl", i)]["clauses"].insert(0, {"clause": "checkFileRsrcForkExists", "fileSpec": 1000})

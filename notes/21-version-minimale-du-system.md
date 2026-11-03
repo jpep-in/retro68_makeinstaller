@@ -1,14 +1,14 @@
-# 23 · Version minimale du System, et `insz`
+# 21 · Version minimale du System, et `insz`
 
-Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils). Banc de la [note 19](19-dossiers-speciaux-et-system-7.md) : Snow v1.5.0, SE/30 en System 7.0.1 anglais, depuis le vrai Finder. Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `b604efd` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; vérification exécutée en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026.
+Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils). Banc de la [note 17](17-dossiers-speciaux-et-system-7.md) : Snow v1.5.0, SE/30 en System 7.0.1 anglais, depuis le vrai Finder. Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `b604efd` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; vérification exécutée en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026.
 
 ## Objet
 
-Le kit déclarait déjà son System minimal (`min-system`), mais le script ne le vérifiait pas : InstallerScript ne faisait qu'avertir ([note 15](15-generation-du-script.md), question 9 de [PLAN.md](../PLAN.md)). Le kit de Mamba mettra des ressources dans le System : il faut refuser une cible trop ancienne. La même passe examine `insz`, que le guide recommande pour les scripts de plus de 10 Ko ([note 20](20-inventaire-du-format-4.md)).
+Le kit déclarait déjà son System minimal (`min-system`), mais le script ne le vérifiait pas : InstallerScript ne faisait qu'avertir ([note 13](13-generation-du-script.md), question 9 de [PLAN.md](../PLAN.md)). Le kit de Mamba mettra des ressources dans le System : il faut refuser une cible trop ancienne. La même passe examine `insz`, que le guide recommande pour les scripts de plus de 10 Ko ([note 18](18-inventaire-du-format-4.md)).
 
 ## Quel System vérifier
 
-Deux clauses le pourraient. `checkGestalt` sur le sélecteur `sysv` lit le System actif. `checkFileVersion` sur `special-macs:System` lit la ressource `vers` 1 du System de la cible. La note 19 a établi que c'est le System de la cible qui décide de l'installation : démarré en 6.0.8, l'Installer remplit une cible en 7.0.1. C'est donc le System de la cible qu'on vérifie.
+Deux clauses le pourraient. `checkGestalt` sur le sélecteur `sysv` lit le System actif. `checkFileVersion` sur `special-macs:System` lit la ressource `vers` 1 du System de la cible. La note 17 a établi que c'est le System de la cible qui décide de l'installation : démarré en 6.0.8, l'Installer remplit une cible en 7.0.1. C'est donc le System de la cible qu'on vérifie.
 
 Une cible sans System reste acceptée : un kit peut installer une application sur un disque de données.
 
@@ -40,7 +40,7 @@ Une version comme `"7.10"` est refusée par le schéma. Deux scripts écrits à 
 
 ## Essai en émulation
 
-Le kit « Payload Kit » du contrat A0, avec `min-system: "6.0.8"`, passe par InstallerScript et MakeInstaller. L'Installer est lancé depuis le disque de distribution, comme dans la note 19. Les cibles portent le System et le Finder de chaque image, ou rien.
+Le kit « Payload Kit » du contrat A0, avec `min-system: "6.0.8"`, passe par InstallerScript et MakeInstaller. L'Installer est lancé depuis le disque de distribution, comme dans la note 17. Les cibles portent le System et le Finder de chaque image, ou rien.
 
 | Cible | Installation standard | Résultat |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Le kit « Payload Kit » du contrat A0, avec `min-system: "6.0.8"`, passe par In
 
 Chaque `snow-runner` sort avec le code 0, par fin de délai.
 
-![Cible en System 6.0.7 pour un kit qui demande 6.0.8 : le message, et le bouton Installer grisé.](captures/23-system-trop-ancien.png)
+![Cible en System 6.0.7 pour un kit qui demande 6.0.8 : le message, et le bouton Installer grisé.](captures/21-system-trop-ancien.png)
 
 *Cible en System 6.0.7 pour un kit qui demande 6.0.8 : le message, et le bouton Installer grisé.*
 
@@ -67,7 +67,7 @@ Les deux scripts 4.x du corpus en portent une :
 | System 7.5 français | 250 076 | 1 592 | 147 304 | 64,6 octets |
 | System Update 3.0 français | 16 488 | 132 | 7 396 | 68,9 octets |
 
-Aucun en-tête de bloc fixe ne rend compte des deux valeurs, avec 8, 12 ou 16 octets par bloc alignés sur 4 : la formule n'est pas retrouvée. Une valeur sous-estimée risquerait un manque de mémoire. Sans `insz`, l'estimation de l'Installer a suffi au script de 24,9 Ko de la note 18 sur un Plus de 4 Mo. Décision proposée : ne pas écrire d'`insz` tant que la formule n'est pas connue ou mesurée.
+Aucun en-tête de bloc fixe ne rend compte des deux valeurs, avec 8, 12 ou 16 octets par bloc alignés sur 4 : la formule n'est pas retrouvée. Une valeur sous-estimée risquerait un manque de mémoire. Sans `insz`, l'estimation de l'Installer a suffi au script de 24,9 Ko de la note 16 sur un Plus de 4 Mo. Décision proposée : ne pas écrire d'`insz` tant que la formule n'est pas connue ou mesurée.
 
 ## Limites
 

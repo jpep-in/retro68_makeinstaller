@@ -1,4 +1,4 @@
-# 09 · Premières installations réelles et comparaison par dates
+# 07 · Premières installations réelles et comparaison par dates
 
 Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (image `system608-mamba.img`, volume « System 6.0.8 »), Installer 4.0.3 français (System 7.5) et Installer 3.4.3 (NSI 1.4.5) du corpus. Statut : exécuté en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026.
 
@@ -43,7 +43,7 @@ Autres observations :
 
 - **Exécuté en émulation.** Un script 3.4 produit par le codec et le Rez de Retro68 est accepté et exécuté par les Installer 3.4.3 et 4.0.3 sous System 6.0.8 : copie réelle du fichier, dans les deux moteurs.
 - **Exécuté en émulation.** Avec les scripts 3.x, « plus récent » se juge sur la date de création du fichier cible comparée à la date inscrite dans l'`infs` source, comme le décrit le Technical Guide 4.0.3 (`useSrcCrDateToCompare`).
-- **Exécuté en émulation.** Une date 0 dans l'`infs` source supprime la protection : un fichier plus récent est remplacé (cas E). La [note 05](05-script-sources-et-versions.md), qui proposait 0, est corrigée.
+- **Exécuté en émulation.** Une date 0 dans l'`infs` source supprime la protection : un fichier plus récent est remplacé (cas E). La [note 04](04-script-sources-et-versions.md), qui proposait 0, est corrigée.
 - **Exécuté en émulation.** Après un remplacement, l'Installer 4.0.3 garde la date de création de l'ancien fichier, l'Installer 3.4.3 prend celle de la source : les deux moteurs ne laissent pas la cible dans le même état, et sous 4.0.3 un fichier mis à jour paraît toujours ancien à une installation suivante.
 - **Exécuté en émulation.** Le nom de disque d'un chemin source doit être celui du volume de l'Installer, ou celui d'un dossier voisin : l'Installer ne « retire » pas un nom de disque différent pour son propre volume.
 - **Proposé.** La garantie « ne jamais remplacer une version plus récente » ne peut pas reposer sur `leaveAloneIfNewer` en format 3.x ; elle demande des règles `checkFileVersion` explicites, ou le format 4 (`useVersProcToCompare`, framework Custom 766).
@@ -60,4 +60,4 @@ Autres observations :
 | Date | Révision |
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
-| 31 octobre 2026 | `run-cases.sh` passe désormais par `snow-install.sh`, propre au projet, et non plus par `scripts/snow-bench.sh` de Mamba ; les essais de cette note ont été faits avec l'ancien lanceur ([note 11](11-paquets-dialogue-et-invc.md), « Méthode »). |
+| 31 octobre 2026 | `run-cases.sh` passe désormais par `snow-install.sh`, propre au projet, et non plus par `scripts/snow-bench.sh` de Mamba ; les essais de cette note ont été faits avec l'ancien lanceur ([note 09](09-paquets-dialogue-et-invc.md), « Méthode »). |

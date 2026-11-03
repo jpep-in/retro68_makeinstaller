@@ -1,4 +1,4 @@
-# 06 · Ressources compressées et tomes
+# 05 · Ressources compressées et tomes
 
 Statut : exécuté sur l'hôte et sous QEMU ; la décompression des tomes n'a pas abouti.
 

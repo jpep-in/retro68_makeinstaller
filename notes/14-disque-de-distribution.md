@@ -1,4 +1,4 @@
-# 16 · Disque de distribution
+# 14 · Disque de distribution
 
 Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, toolchain Retro68 locale (Rez, libhfs, hfsutils). Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), lancé par [snow-install.sh](../prototypes/install-test/snow-install.sh) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais avec son Finder ; Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `d2d320e` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; disques produits exécutés en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A5 de [PLAN.md](../PLAN.md).
 
@@ -16,11 +16,11 @@ MakeInstaller kit.yaml --installer <Installer 4.0.3.bin> --script "Mon Kit Scrip
 [MakeInstaller/main.cpp](../MakeInstaller/main.cpp) suit ces étapes :
 
 1. Il lit le kit et ses fichiers sources, par la même fonction qu'InstallerScript ([InstallerScript/sources.cpp](../InstallerScript/sources.cpp)) : chaque source est à la racine du disque, sous le nom du premier fichier qu'elle installe.
-2. Il vérifie l'Installer (type `APPL`, creator `kajr`) et le script (type et creator `kajr`, contrôles de la [note 15](15-generation-du-script.md)).
+2. Il vérifie l'Installer (type `APPL`, creator `kajr`) et le script (type et creator `kajr`, contrôles de la [note 13](13-generation-du-script.md)).
 3. Il vérifie que le script est bien celui du kit. Chaque source a son `infs`, de chemin `<nom du kit>:<nom>`, et de même type, creator et date de création. Aucun `infs` ne désigne un fichier absent. Sinon, il demande de réécrire le script avec InstallerScript et sort avec le code 2.
 4. Il refuse deux fichiers du même nom, à la casse près : l'Installer, le script et les sources partagent la racine.
 5. Il efface les drapeaux du Finder `hasBeenInited` et `isOnDesk`, qui décrivent ce qu'un Finder a fait de la copie d'origine : sur le disque neuf, le Finder doit lire le bundle des fichiers et placer leurs icônes.
-6. Il formate le volume sur une image provisoire et y écrit les fichiers par la couche commune ([note 13](13-couche-fichier-macbinary-hfs.md)) ; les forks et les dates sont copiés tels quels.
+6. Il formate le volume sur une image provisoire et y écrit les fichiers par la couche commune ([note 11](11-couche-fichier-macbinary-hfs.md)) ; les forks et les dates sont copiés tels quels.
 7. Il relit chaque fichier et le compare à ce qui a été écrit.
 8. Pour un `.hda`, il reprend de l'image donnée par `--driver-from` le Driver Descriptor Map, la carte des partitions et la partition du driver. Il met le volume à la place de sa partition `Apple_HFS`, ajuste les tailles, puis relit la partition par libhfs.
 9. Il renomme l'image provisoire : une construction qui échoue ne laisse aucun disque.
@@ -45,7 +45,7 @@ Le contrôle des drapeaux échoue bien quand MakeInstaller ne les efface plus. `
 
 ## Essai sous Snow, depuis le vrai Finder
 
-[mkkit-yaml.py](../prototypes/install-test/mkkit-yaml.py) construit les fichiers et la cible du cas `policy` de la note 12. Avec `DIST_INSTALLER`, il appelle aussi MakeInstaller, qui écrit le disque de distribution `dist.hda` avec le driver de l'image du System 6.0.8. Le kit s'appelle « Payload Kit ».
+[mkkit-yaml.py](../prototypes/install-test/mkkit-yaml.py) construit les fichiers et la cible du cas `policy` de la note 10. Avec `DIST_INSTALLER`, il appelle aussi MakeInstaller, qui écrit le disque de distribution `dist.hda` avec le driver de l'image du System 6.0.8. Le kit s'appelle « Payload Kit ».
 
 Avec `DIST`, `snow-install.sh` garde le Finder du System, ne copie rien sur le disque de démarrage et branche le disque de distribution en SCSI 2. La cible est en SCSI 1. Seul le Responder d'AppleTalk est retiré, comme avant, parce qu'il demande le nom du Macintosh au démarrage.
 
@@ -82,17 +82,17 @@ Deux cas ont été lancés en parallèle : d4, cible avec Payload 1.0, et d2, ci
 
 Sur la cible, le seul autre fichier est le fichier « Desktop » du Finder ; il n'y a pas de dossier « Installer Temp ».
 
-![La fenêtre du disque de distribution dans le Finder, après l'installation.](captures/16-disque-de-distribution.png)
+![La fenêtre du disque de distribution dans le Finder, après l'installation.](captures/14-disque-de-distribution.png)
 
 *La fenêtre du disque de distribution dans le Finder, après l'installation (cas d4).*
 
-![L'Installer, lancé depuis le disque de distribution, après le choix de Cible.](captures/16-destination-cible.png)
+![L'Installer, lancé depuis le disque de distribution, après le choix de Cible.](captures/14-destination-cible.png)
 
 *L'Installer, lancé depuis le disque de distribution, après le choix de Cible (cas d2, Payload 3.0 sur la cible).*
 
 ## Enseignements
 
-- **Exécuté en émulation.** Lancé d'un double-clic depuis le disque de distribution, l'Installer 4.0.3 ouvre le script posé à côté de lui et trouve les sources du kit sur ce disque, par son nom. Le résultat est celui des notes 12 et 15.
+- **Exécuté en émulation.** Lancé d'un double-clic depuis le disque de distribution, l'Installer 4.0.3 ouvre le script posé à côté de lui et trouve les sources du kit sur ce disque, par son nom. Le résultat est celui des notes 10 et 13.
 - **Exécuté en émulation.** Le Finder lit les bundles du disque neuf : l'Installer et son script ont leurs icônes. L'Installer du corpus ne portait pas `hasBeenInited` (drapeaux `$2040`) : l'effacement de ce drapeau n'est vérifié que sur l'hôte.
 - **Exécuté en émulation.** Sous System 6.0.8 lancé avec son Finder, l'Installer propose le disque de démarrage. Quand l'Installer remplaçait le Finder, il proposait Cible. L'utilisateur choisit la destination avec « Lecteur ».
 - **Exécuté sur l'hôte.** Le disque est relu fichier par fichier, avant d'être publié. hfsutils lit les mêmes fichiers, types, creators et drapeaux.

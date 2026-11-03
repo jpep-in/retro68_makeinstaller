@@ -531,7 +531,8 @@ private:
 
     void writeSources()
     {
-        r << "\n/* Source files, at the root of the distribution disk \"" << macRomanToUtf8(kit.name)
+        r << "\n/* Source files, " << (kit.disk.folder.empty() ? "at the root" : "in the folder \"" + macRomanToUtf8(kit.disk.folder) + "\"")
+          << " of the distribution disk \"" << macRomanToUtf8(kit.name)
           << "\": fork sizes,\n   creation date, and version from their 'vers' 1 resource (0 without one). */\n";
         for (const auto& s : sources)
             r << "#define " << s->prefix << "DataSize " << s->file.data.size() << "\n"
@@ -555,7 +556,7 @@ private:
         r << "\n";
         for (const auto& s : sources)
             resource("infs", s->id) << "{ " << osType(s->file.type) << ", " << osType(s->file.creator)
-              << ", " << s->prefix << "Created, 0, " << quoted(kit.name + ":" + s->diskName) << " };\n";
+              << ", " << s->prefix << "Created, 0, " << quoted(diskPath(kit, *s)) << " };\n";
     }
 
     // The package's targets are targets[first...]: its copies, then its
@@ -630,8 +631,23 @@ private:
         contents.push_back({parts, size.empty() ? "0" : size, "", "", restart});
         if (const DeskAccessory* d = deskAccessoryOfPackage(index))
             writeSystem6Package(*d, about);
-        if (about)
-            writeAbout(p.about, 1000 + index, 1024 + index);
+        if (about) {
+            // Without a version in the kit, the window shows the one the
+            // package installs: its first file's 'vers' 1, or else its
+            // first resource's.
+            // A version in binary rather than BCD, such as Apple's Ethernet
+            // shell 127.2 ($7F), would show wrong: left out.
+            auto bcd = [](std::uint32_t v) {
+                return (v >> 28 & 0xF) <= 9 && (v >> 24 & 0xF) <= 9 && (v >> 20 & 0xF) <= 9 && (v >> 16 & 0xF) <= 9;
+            };
+            KitAbout shown = p.about;
+            if (!shown.version && !p.files.empty() && targets[first].source && bcd(targets[first].source->version))
+                shown.version = targets[first].source->version;
+            for (const ResourceTarget& t : resources)
+                if (!shown.version && t.package == static_cast<std::size_t>(index) && bcd(t.version))
+                    shown.version = t.version;
+            writeAbout(shown, 1000 + index, 1024 + index);
+        }
         return end;
     }
 
@@ -899,9 +915,20 @@ private:
     {
         std::vector<std::string> clauses = systemTooOld();
         clauses.push_back("reportVolError { "
-                          + quoted(kit.name + " needs System " + kit.minSystem + " or later on the target disk.\r")
+                          + quoted("The selected disk named '^0' has a System earlier than " + kit.minSystem
+                                 + ". This software cannot be installed on this disk. Please click Switch Disk to choose"
+                                   " a different disk.\r")
                           + " }");
         return clauses;
+    }
+
+    // "A", "A and B", "A, B and C": the names of packages P.
+    std::string names(const std::vector<std::size_t>& p) const
+    {
+        std::string text;
+        for (std::size_t k = 0; k < p.size(); ++k)
+            text += (k == 0 ? "" : k + 1 == p.size() ? " and " : ", ") + kit.packages[p[k]].name;
+        return text;
     }
 
     static std::string list(const std::vector<int>& ids)
@@ -1013,11 +1040,15 @@ private:
 
         r << "\n/* Easy Install (framework 1): a set per package, whose first rule that\n"
              "   holds decides. A package is left out if it goes in the System Folder\n"
-             "   of a disk that has none, if one of its files is there without a version, if one of its resources is unreadable, if another\n"
-             "   resource holds its ID, if all are up to date, or if a resource\n"
-             "   replaced by name is newer. A desk accessory's package is the one for\n"
-             "   System 7 on a target with System 7 or later, else the one for System 6.\n"
-             "   With an easy-install bundle, only its packages, after its description. */\n";
+             "   of a disk that has none, if a file leaves it out, if one of its files\n"
+             "   is there without a version, if one of its resources is unreadable, if\n"
+             "   another resource holds its ID, if all are up to date (silently), or if\n"
+             "   a resource replaced by name is newer. The packages that one cause\n"
+             "   leaves out share one message, after the packages' lines; when every\n"
+             "   package needs a System, a disk without one gets the volume error.\n"
+             "   A desk accessory's package is the one for System 7 on a target with\n"
+             "   System 7 or later, else the one for System 6. With an easy-install\n"
+             "   bundle, only its packages, after its description. */\n";
         std::vector<std::vector<int>> easy;
         // A System too old for the kit, or a requirement not met: its message alone, and no package.
         if (kit.minSystemVersion)
@@ -1025,6 +1056,47 @@ private:
         for (std::size_t k = 0; k < kit.requirements.size(); ++k)
             easy.push_back({rule(requirementError(k))});
         const KitBundle* easyBundle = kit.easyInstall < 0 ? nullptr : &kit.bundles[kit.easyInstall];
+        std::vector<std::size_t> easyPackages;
+        for (std::size_t p = 0; p < kit.packages.size(); ++p)
+            if (!easyBundle || std::find(easyBundle->packages.begin(), easyBundle->packages.end(), p)
+                                   != easyBundle->packages.end())
+                easyPackages.push_back(p);
+
+        // The Installer puts the disk's name for "^0" in reportVolError only,
+        // not in addUserDescription: the lines say "the selected disk".
+        // One message per cause, after the lines of the packages: for the
+        // packages that need a System, then for those that each file leaves
+        // out. Each package is left out silently.
+        std::vector<std::vector<std::string>> notes; // the clauses of each message's rule
+        std::vector<std::size_t> needing;
+        for (std::size_t p : easyPackages)
+            if (needsSystem(p))
+                needing.push_back(p);
+        const bool allNeedSystem = !easyPackages.empty() && needing.size() == easyPackages.size();
+        if (allNeedSystem)
+            easy.push_back({rule({"checkAnyNonAssertion { { kTargetSystem } }",
+                                  "reportVolError { " + quoted("The selected disk named '^0' has no installed System. This software cannot be "
+                                                               "installed on this disk. Please click Switch Disk to choose "
+                                                               "a different disk.\r") + " }"})});
+        else if (!needing.empty())
+            notes.push_back({"checkAnyNonAssertion { { kTargetSystem } }",
+                             text("The selected disk has no installed System: " + names(needing) + " cannot be installed.",
+                                  kit.packages[needing.front()].place)});
+        std::map<std::string, std::vector<std::size_t>> leftOutBy; // assertion of a file, packages
+        std::map<std::string, std::string> fileLabel;
+        for (std::size_t p : easyPackages)
+            for (const KitFile& f : kit.packages[p].unlessPresent) {
+                leftOutBy[present(f)].push_back(p);
+                std::string& label = fileLabel[present(f)];
+                if (label.empty() || !f.label.empty())
+                    label = f.label.empty() ? f.name : f.label;
+            }
+        for (const auto& [assertion, packages] : leftOutBy)
+            notes.push_back({"checkAnyAssertion { { " + assertion + " } }",
+                             text("The selected disk has " + fileLabel[assertion] + ": " + names(packages)
+                                      + (packages.size() == 1 ? " is" : " are") + " not installed.",
+                                  kit.packages[packages.front()].place)});
+
         if (easyBundle && !easyBundle->description.empty())
             easy.push_back({rule({text(easyBundle->description, easyBundle->place)})});
         std::size_t first = 0;
@@ -1041,29 +1113,25 @@ private:
                 set.push_back(rule(systemTooOld()));
             for (std::size_t k = 0; k < kit.requirements.size(); ++k)
                 set.push_back(rule(requirementMissing(k)));
+            // Left out silently: the cause's message comes after the packages.
             if (needsSystem(p))
-                set.push_back(rule({"checkAnyNonAssertion { { kTargetSystem } }",
-                                    text(package.name + " goes in the System Folder, which the target disk lacks: "
-                                             + package.name + " is left out.",
-                                         package.place)}));
+                set.push_back(rule({"checkAnyNonAssertion { { kTargetSystem } }"}));
             for (const KitFile& f : package.unlessPresent)
-                set.push_back(rule({"checkAnyAssertion { { " + present(f) + " } }",
-                                    text(package.name + " is left out: " + f.name + " is on the target disk.",
-                                         package.place)}));
+                set.push_back(rule({"checkAnyAssertion { { " + present(f) + " } }"}));
             std::vector<std::string> upToDate, newerByName;
             for (std::size_t k = first; k < end; ++k) {
                 const Target& t = targets[k];
                 if (const DeskAccessory* d = deskAccessoryOfTarget(k)) {
                     set.push_back(rule({"checkAnyAssertion { { " + d->prefix + "Unreadable } }",
-                                        text(d->label + " is on the target disk without a readable version: "
-                                                 + package.name + " is left as it is.",
+                                        text("The version of " + d->label + " on the selected disk cannot be determined. "
+                                                 + package.name + " is not replaced.",
                                              package.place)}));
                     upToDate.push_back("checkAnyAssertion { { " + d->prefix + "UpToDate } }");
                     continue;
                 }
                 set.push_back(rule({"checkAnyAssertion { { " + t.prefix + "NoVers } }",
-                                    text(t.file->name + " is present without a version: " + package.name
-                                             + " is left as it is.",
+                                    text("The version of " + t.file->name + " on the selected disk cannot be determined. " + package.name
+                                             + " is not replaced.",
                                          package.place)}));
                 upToDate.push_back("checkAnyAssertion { { " + t.prefix + "UpToDate } }");
             }
@@ -1071,35 +1139,51 @@ private:
                 if (t.package != p)
                     continue;
                 set.push_back(rule({"checkAnyAssertion { { " + t.prefix + "Taken } }",
-                                    text("Another " + osType(t.kit->type) + " " + std::to_string(t.kit->id)
-                                             + " is in the System: " + package.name + " is left out.",
+                                    text("The System on the selected disk already uses " + osType(t.kit->type) + " "
+                                             + std::to_string(t.kit->id) + ". " + package.name + " cannot be installed.",
                                          package.place)}));
                 set.push_back(rule({"checkAnyAssertion { { " + t.prefix + "Unreadable } }",
-                                    text(t.label + " is in the System without a readable version: " + package.name
-                                             + " is left as it is.",
+                                    text("The version of " + t.label + " in the System cannot be determined. " + package.name
+                                             + " is not replaced.",
                                          package.place)}));
                 if (t.kit->byName)
                     newerByName.push_back("checkAnyAssertion { { " + t.prefix + "Newer } }");
                 upToDate.push_back("checkAnyAssertion { { " + t.prefix + "UpToDate } }");
             }
-            if (!upToDate.empty()) {
-                upToDate.push_back(text(package.name + " is up to date.", package.place));
+            // Already installed: left out silently, as Apple's scripts do.
+            if (!upToDate.empty())
                 set.push_back(rule(upToDate));
-            }
             // The removal by name would take a newer resource away, while the
             // atoms keep the other newer ones: the package is left out, silently.
             for (const std::string& clause : newerByName)
                 set.push_back(rule({clause}));
-            const std::string description =
-                text(package.description.empty() ? package.name : package.description, package.place);
-            if (deskAccessoryOfPackage(p))
-                set.push_back(rule({"checkAnyAssertion { { kTargetSystem7 } }", description,
-                                    "addPackages { { " + std::to_string(1000 + p) + " } }"}));
-            set.push_back(rule({description, "addPackages { { "
-                                                 + std::to_string((deskAccessoryOfPackage(p) ? kSystem6Package : 1000) + p)
-                                                 + " } }"}));
+            // An empty description adds no line.
+            std::vector<std::string> line;
+            if (package.listed)
+                line.push_back(text(package.description.empty() ? package.name : package.description, package.place));
+            auto adding = [&](int id) {
+                std::vector<std::string> clauses = line;
+                clauses.push_back("addPackages { { " + std::to_string(id) + " } }");
+                return clauses;
+            };
+            if (deskAccessoryOfPackage(p)) {
+                std::vector<std::string> clauses = adding(1000 + static_cast<int>(p));
+                clauses.insert(clauses.begin(), "checkAnyAssertion { { kTargetSystem7 } }");
+                set.push_back(rule(clauses));
+            }
+            set.push_back(rule(adding((deskAccessoryOfPackage(p) ? kSystem6Package : 1000) + static_cast<int>(p))));
             easy.push_back(set);
             first = end + package.removals.size();
+        }
+        // Each message, unless a System too old or a requirement stops everything.
+        for (const std::vector<std::string>& note : notes) {
+            std::vector<int> set;
+            if (kit.minSystemVersion)
+                set.push_back(rule(systemTooOld()));
+            for (std::size_t k = 0; k < kit.requirements.size(); ++k)
+                set.push_back(rule(requirementMissing(k)));
+            set.push_back(rule(note));
+            easy.push_back(set);
         }
         framework(1, "pickFirst", easy);
 

@@ -71,4 +71,9 @@ std::vector<SourceFile> readSources(const Kit& kit, const std::vector<std::strin
     return sources;
 }
 
+std::string diskPath(const Kit& kit, const SourceFile& source)
+{
+    return kit.name + ":" + (kit.disk.folder.empty() ? "" : kit.disk.folder + ":") + source.diskName;
+}
+
 } // namespace makeinstaller

@@ -10,9 +10,10 @@
 
 namespace makeinstaller {
 
-// A source lies at the root of the distribution disk, which bears the
-// kit's name, under the name of the first file it installs; a file that
-// only holds resources keeps the name its MacBinary header gives.
+// A source lies on the distribution disk, which bears the kit's name, at
+// its root or in the folder of the kit's disk layout, under the name of
+// the first file it installs; a file that only holds resources keeps the
+// name its MacBinary header gives.
 struct SourceFile {
     std::string source;   // as the kit writes it
     std::string path;     // on the host
@@ -33,6 +34,10 @@ std::string sourcePath(const std::string& source, const Place& place, const std:
 // with the place in the kit, for a file that cannot be found or read, or for
 // two sources that would bear the same name on the disk.
 std::vector<SourceFile> readSources(const Kit& kit, const std::vector<std::string>& folders);
+
+// The path by which the script finds SOURCE on the distribution disk:
+// "Kit:file", or "Kit:folder:file".
+std::string diskPath(const Kit& kit, const SourceFile& source);
 
 // HFS ignores case in names; ASCII is enough to catch the usual mistakes.
 std::string folded(std::string name);

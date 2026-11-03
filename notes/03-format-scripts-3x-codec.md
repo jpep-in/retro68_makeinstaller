@@ -64,15 +64,15 @@ Codes de sortie : 0 pour les scripts sans ressource compressée ni ressource au 
 | DaynaPORT 7.5.3 | 3.4 | 210 | 0 |
 | NSI 1.4.5 | 3.4.3 | 2 289, dont 702 `inrl` et 533 `inpk` | 0 |
 | Compatibilité DOS (7.5.3) FR | 3.4.4 | 58 | 0 |
-| Mise à jour 3.0 FR, 800 Ko | 4.0 | 121 (131 avec le codec étendu au format 4, [note 10](10-format-4-et-comparaison-par-version.md)) | 8 `infa` (0 avec le format 4) |
-| System 7.5 FR | 4.0.3 | 896 (1 523 avec le format 4, note 10) | 325 `infa`, 21 `inra`, 9 `inff`, 1 `inaa`, 5 `inrl` (clés 22 et 24) ; 0 avec le format 4 |
+| Mise à jour 3.0 FR, 800 Ko | 4.0 | 121 (131 avec le codec étendu au format 4, [note 08](08-format-4-et-comparaison-par-version.md)) | 8 `infa` (0 avec le format 4) |
+| System 7.5 FR | 4.0.3 | 896 (1 523 avec le format 4, note 08) | 325 `infa`, 21 `inra`, 9 `inff`, 1 `inaa`, 5 `inrl` (clés 22 et 24) ; 0 avec le format 4 |
 
 Conservés tels quels : `incd`, `inor`, `infn` (code des user functions, vraisemblablement), `indm` (default maps de l'Installer 3.0.1), `fld#`, et des ressources propres aux scripts d'Apple non décrites par le guide (`CCRD`, `CHKA`, `CHKD`, `CHKE`, `CHKT`, `CNTY`, `FFMP`, `FIXR`, `FROV`, `IMap`, `SGBL`, `SYST`, `TRTR`, `TSTD`, `TSTE`, `TSTT`, `UPDE`). Le script 4.0.3 ajoute `intf`, `inpr`, `inex`, `insz`, `inr#`, `exfn`.
 
 ## Enseignements
 
 - **Exécuté sur l'hôte.** De l'Installer 3.0.1 à 3.4.4, les dispositions des ressources communes sont les mêmes ; les versions ajoutent des types (règles en 3.1, `invs` et `indo`, `inff` et `inaa` format 1 en 3.3).
-- **Exécuté sur l'hôte.** Les scripts système d'Apple compressent une partie de leurs paquets (voir la [note 06](06-ressources-compressees-et-tomes.md)) ; un script écrit pour nos besoins n'a pas à l'être.
+- **Exécuté sur l'hôte.** Les scripts système d'Apple compressent une partie de leurs paquets (voir la [note 05](05-ressources-compressees-et-tomes.md)) ; un script écrit pour nos besoins n'a pas à l'être.
 - **Constaté dans le décodage.** Les règles de NSI comparent les versions par `checkFileVersion` sur des spécifications de fichier de la cible : Network 3.0.2 (`03 02 80 00`), EtherTalk Phase 2 2.5.6 (`02 56 80 00`).
 - **Exécuté sur l'hôte.** Le format 4.0 change les atomes (`infa` et `inra` format 1, `inaa` format 2, `inff` format 2) et ajoute des clés de clause (22, 24) ; il demande le Technical Guide 4.0.3.
 
@@ -87,4 +87,4 @@ Conservés tels quels : `incd`, `inor`, `infn` (code des user functions, vraisem
 | Date | Révision |
 | --- | --- |
 | 30 octobre 2026 | Rédaction, à partir des essais sur le corpus. |
-| 31 octobre 2026 | Format 4 décodé par le codec étendu (note 10). |
+| 31 octobre 2026 | Format 4 décodé par le codec étendu (note 08). |

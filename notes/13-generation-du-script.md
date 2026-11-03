@@ -1,4 +1,4 @@
-# 15 · Génération du script
+# 13 · Génération du script
 
 Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, Rez de la toolchain Retro68 locale, Python 3.14. Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), lancé par [snow-install.sh](../prototypes/install-test/snow-install.sh) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (volume « System 6.0.8 ») ; Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `f9645ef` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; scripts produits exécutés en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A4 de [PLAN.md](../PLAN.md), deuxième partie.
 
@@ -7,7 +7,7 @@ Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, Rez de la toolchain Retro68 loca
 Traduire un kit en script de l'Installer : écrire le `.r` du script avec des types Rez propres au projet, le compiler avec le Rez de Retro68, et vérifier deux choses :
 
 - les types donnent, ressource par ressource, les octets des scripts d'Apple ;
-- le script écrit par InstallerScript applique le contrat de protection ([PLAN.md](../PLAN.md), § 3), avec le résultat des scripts écrits à la main de la [note 12](12-contrat-a0-meme-version-et-sans-vers.md).
+- le script écrit par InstallerScript applique le contrat de protection ([PLAN.md](../PLAN.md), § 3), avec le résultat des scripts écrits à la main de la [note 10](10-contrat-a0-meme-version-et-sans-vers.md).
 
 ## Types Rez
 
@@ -20,7 +20,7 @@ resource 'infa' (1000) { format1 {
     ...
 ```
 
-[tests/check-templates.py](../tests/check-templates.py) écrit chaque ressource de ces types en Rez, la compile et compare les octets à ceux du codec, lui-même vérifié à l'octet près sur les scripts d'Apple (notes [03](03-format-scripts-3x-codec.md) et [10](10-format-4-et-comparaison-par-version.md)). Sans argument, il compile 13 vecteurs synthétiques : chaque type, chaque format, chaque clause, des chaînes de longueur paire et impaire, des IDs négatifs, les plus grandes valeurs non signées. Avec des scripts, il réécrit toutes leurs ressources de ces types.
+[tests/check-templates.py](../tests/check-templates.py) écrit chaque ressource de ces types en Rez, la compile et compare les octets à ceux du codec, lui-même vérifié à l'octet près sur les scripts d'Apple (notes [03](03-format-scripts-3x-codec.md) et [10](08-format-4-et-comparaison-par-version.md)). Sans argument, il compile 13 vecteurs synthétiques : chaque type, chaque format, chaque clause, des chaînes de longueur paire et impaire, des IDs négatifs, les plus grandes valeurs non signées. Avec des scripts, il réécrit toutes leurs ressources de ces types.
 
 ```bash
 python3 -I tests/check-templates.py <toolchain Retro68>/bin/Rez <dossier de travail> <scripts d'Apple>.bin
@@ -61,7 +61,7 @@ L'outil lit le kit, lit chaque fichier source en MacBinary et sa ressource `vers
 | paquet | un `inpk` : `showsOnCustom`, et `dontForceRestart` sauf si `restart: true` ; ses atomes ; la somme des tailles |
 | dossier | `:` pour la racine du disque cible ; `special-macs`, `special-extn`, `special-ctrl`, `special-pref`, `special-amnu`, `special-strt` pour les dossiers du System Folder ; les sous-dossiers de `path` à la suite |
 
-Pour chaque fichier copié, le framework global 765 (un ensemble `pickAll`) pose cinq assertions, comme dans la note 12. Chaque clause qui lit le fork de ressources est précédée de `checkFileRsrcForkExists` (règle de profil 5) :
+Pour chaque fichier copié, le framework global 765 (un ensemble `pickAll`) pose cinq assertions, comme dans la note 10. Chaque clause qui lit le fork de ressources est précédée de `checkFileRsrcForkExists` (règle de profil 5) :
 
 | Assertion | Règle |
 | --- | --- |
@@ -90,13 +90,13 @@ InstallerScript refuse, avec le fichier, la ligne et la colonne :
 - une version source `$FFFFFFFF`, qui ne laisse pas de place à « plus récent » ;
 - un texte de plus de 254 octets pour l'écran de l'installation standard.
 
-Un `min-system` est signalé par un avertissement : le script ne le vérifie pas encore ([PLAN.md](../PLAN.md), question 9). Révisé : il est vérifié depuis la [note 23](23-version-minimale-du-system.md).
+Un `min-system` est signalé par un avertissement : le script ne le vérifie pas encore ([PLAN.md](../PLAN.md), question 9). Révisé : il est vérifié depuis la [note 21](21-version-minimale-du-system.md).
 
 [tests/check-script.py](../tests/check-script.py) construit avec Rez deux sources, l'une avec `vers` 1 et l'autre sans. Il fait écrire le script d'un kit de deux paquets (copie et suppression dans les Extensions, copie dans un sous-dossier des Control Panels, redémarrage), le relit avec le codec et le compare au contrat. Il vérifie aussi que chaque clause lisant le fork de ressources suit `checkFileRsrcForkExists` dans sa règle, que chaque clause désigne un `intf` existant, et que cinq kits fautifs sont refusés. `ctest` : 3 tests sur 3 réussis (`unit-tests`, `templates`, `script`).
 
 ## Essai sous Snow
 
-[mkkit-yaml.py](../prototypes/install-test/mkkit-yaml.py) reprend les fichiers du cas `policy` de la note 12 : Payload 2.0 avec `vers` 1, Notes sans `vers`. Il écrit un kit en YAML qui les installe à la racine du disque cible, chacun dans son paquet, et fait écrire le script par InstallerScript. Le kit porte le nom du disque de démarrage, « System 6.0.8 », où `snow-install.sh` dépose les sources. Clics et captures sont ceux de la note 12 : écran de l'installation standard, passage en installation personnalisée, liste, première case cochée, « Installer », puis « Quitter ».
+[mkkit-yaml.py](../prototypes/install-test/mkkit-yaml.py) reprend les fichiers du cas `policy` de la note 10 : Payload 2.0 avec `vers` 1, Notes sans `vers`. Il écrit un kit en YAML qui les installe à la racine du disque cible, chacun dans son paquet, et fait écrire le script par InstallerScript. Le kit porte le nom du disque de démarrage, « System 6.0.8 », où `snow-install.sh` dépose les sources. Clics et captures sont ceux de la note 10 : écran de l'installation standard, passage en installation personnalisée, liste, première case cochée, « Installer », puis « Quitter ».
 
 ```bash
 KIT_WORK=<dossier> MKKIT=mkkit-yaml.py READ="Payload Notes" SECONDS_RUN=150 \
@@ -106,7 +106,7 @@ bash prototypes/install-test/run-cases.sh "<Installer 4.0.3.bin>" c "y0 absent"
 
 Les cinq cas (`y0 absent`, `y1 02008000`, `y2 03008000`, `y3 novers`, `y4 01008000`) ont été lancés en parallèle, un `run-cases.sh` chacun. Les clics sont datés en temps émulé ; chaque essai a atteint la limite de 150 s de temps réel après environ 1 070 s émulées, bien au-delà du dernier clic. Code de sortie de `snow-runner` : 0 à chaque fois.
 
-| Cas | Payload sur la cible | Écran de l'installation standard | Liste personnalisée | Après installation de la première case | Note 12 |
+| Cas | Payload sur la cible | Écran de l'installation standard | Liste personnalisée | Après installation de la première case | Note 10 |
 | --- | --- | --- | --- | --- | --- |
 | y0 | absent | « Payload 2.0 », « Notes » | Payload, Notes | Payload 2.0 installé (dates de la source, 1995) | a0 |
 | y1 | `vers` 2.0 | « Payload is up to date. », « Notes » | Payload, Notes | Payload réinstallé, contenu « NEW », sans dialogue | a1 |
@@ -114,13 +114,13 @@ Les cinq cas (`y0 absent`, `y1 02008000`, `y2 03008000`, `y3 novers`, `y4 010080
 | y3 | sans `vers` ni fork de ressources | « Payload is present without a version: Payload is left as it is. », « Notes » | Notes | Notes installé ; Payload intact : pas de fork de ressources créé, dates inchangées | a3 avec la garde (h3) |
 | y4 | `vers` 1.0 | « Payload 2.0 », « Notes » | Payload, Notes | Payload remplacé par la 2.0 | a4 |
 
-Dans les cas y1 et y4, le fichier remplacé garde les dates de création et de modification de la cible (2000), et non celles de la source (1995). La relecture se fait après « Quitter » (note 12) ; chaque essai a montré le dialogue « L'installation a réussi », puis le bureau.
+Dans les cas y1 et y4, le fichier remplacé garde les dates de création et de modification de la cible (2000), et non celles de la source (1995). La relecture se fait après « Quitter » (note 10) ; chaque essai a montré le dialogue « L'installation a réussi », puis le bureau.
 
-![Cas y2 : Payload 3.0 sur la cible, installation standard.](captures/15-standard-a-jour.png)
+![Cas y2 : Payload 3.0 sur la cible, installation standard.](captures/13-standard-a-jour.png)
 
 *Cas y2 : Payload 3.0 sur la cible, installation standard. Chaque paquet écrit sa ligne.*
 
-![Cas y3 : Payload sans `vers`, liste de l'installation personnalisée.](captures/15-personnalisee-sans-vers.png)
+![Cas y3 : Payload sans `vers`, liste de l'installation personnalisée.](captures/13-personnalisee-sans-vers.png)
 
 *Cas y3 : Payload sans `vers` sur la cible ; l'installation personnalisée ne propose que Notes.*
 
@@ -157,7 +157,7 @@ Le test échoue bien quand le contrôle de la règle 5 est désactivé. Un scrip
 
 - **Exécuté sur l'hôte.** Les types Rez du projet donnent les octets d'Apple pour 5 355 ressources de huit scripts, des formats 3.0.1 à 4.0.3, et pour les 27 clauses de règle.
 - **Exécuté sur l'hôte.** Le Rez de Retro68 compte mal un tableau vide imbriqué ; le défaut est contourné et sera proposé en correction.
-- **Exécuté en émulation.** Le script écrit par InstallerScript depuis un kit en YAML donne les résultats des scripts écrits à la main de la note 12, dans les cinq cas, et la garde `checkFileRsrcForkExists` laisse intact un fichier sans fork de ressources.
+- **Exécuté en émulation.** Le script écrit par InstallerScript depuis un kit en YAML donne les résultats des scripts écrits à la main de la note 10, dans les cinq cas, et la garde `checkFileRsrcForkExists` laisse intact un fichier sans fork de ressources.
 - **Exécuté en émulation.** Un framework d'installation standard à plusieurs ensembles `pickFirst` décide paquet par paquet : chaque ensemble ajoute sa ligne à l'écran.
 - **Exécuté en émulation.** Une source sans `vers` (Notes, version 0) s'installe là où elle est absente, par le même atome `$E093` que les fichiers versionnés.
 - **Exécuté sur l'hôte.** Les contrôles du script compilé refusent chacune des sept fautes essayées, et acceptent les scripts que produit InstallerScript.
@@ -170,12 +170,12 @@ Le test échoue bien quand le contrôle de la règle 5 est désactivé. Un scrip
   - les dossiers spéciaux et les sous-dossiers ;
   - le redémarrage.
 - Le SE/30 et System 7.0.1 n'ont pas été essayés avec ces scripts.
-- Les sources sont sur le disque de démarrage, dont le kit porte le nom ; le disque de distribution écrit par MakeInstaller est essayé dans la [note 16](16-disque-de-distribution.md).
-- Les dossiers `application` (choix du dossier par l'utilisateur, `folder-user`) et `fonts` sont refusés ; `min-system` n'est pas vérifié (il l'est depuis la note 23).
+- Les sources sont sur le disque de démarrage, dont le kit porte le nom ; le disque de distribution écrit par MakeInstaller est essayé dans la [note 14](14-disque-de-distribution.md).
+- Les dossiers `application` (choix du dossier par l'utilisateur, `folder-user`) et `fonts` sont refusés ; `min-system` n'est pas vérifié (il l'est depuis la note 21).
 - Les textes de l'installation standard sont en anglais et fixes.
 - Une source sans `vers` ne met jamais à jour un fichier existant.
-- Comme dans la note 12, une cible dont le fork de données est vide et qui n'a pas de fork de ressources compte comme absente.
-- Les contrôles d'InstallerScript ne comparent pas les `infs` (date, type, creator) aux fichiers : MakeInstaller le fait en les plaçant ([note 16](16-disque-de-distribution.md)).
+- Comme dans la note 10, une cible dont le fork de données est vide et qui n'a pas de fork de ressources compte comme absente.
+- Les contrôles d'InstallerScript ne comparent pas les `infs` (date, type, creator) aux fichiers : MakeInstaller le fait en les plaçant ([note 14](14-disque-de-distribution.md)).
 - Le commentaire en tête du `.r` reprend le chemin du kit tel qu'il est donné à l'outil.
 
 ## Révisions
@@ -184,5 +184,5 @@ Le test échoue bien quand le contrôle de la règle 5 est désactivé. Un scrip
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
 | 31 octobre 2026 | Contrôles du script compilé et option `--check` (A4, troisième partie). |
-| 31 octobre 2026 | Renvois vers la note 16 pour le disque de distribution et la concordance des sources. |
-| 1er novembre 2026 | `min-system` est maintenant vérifié sur le System de la cible ([note 23](23-version-minimale-du-system.md)). |
+| 31 octobre 2026 | Renvois vers la note 14 pour le disque de distribution et la concordance des sources. |
+| 1er novembre 2026 | `min-system` est maintenant vérifié sur le System de la cible ([note 21](21-version-minimale-du-system.md)). |

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Builds one case of the A0 policy (note 12) from a YAML kit: the same
+"""Builds one case of the A0 policy (note 10) from a YAML kit: the same
 source files (Payload 2.0 with 'vers' 1, Notes without), a kit that installs
 them, its script written by InstallerScript, and a target disk.
 

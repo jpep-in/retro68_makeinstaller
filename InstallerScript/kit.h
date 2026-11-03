@@ -25,6 +25,7 @@ struct KitFile {
     std::string folder; // one of the schema's folders
     std::string path;   // subfolders, colon-separated, or empty
     Place place;
+    std::string label;  // what an unless-present file stands for in messages; empty for its name
 };
 
 // A resource installed in the System file of the target disk.
@@ -52,6 +53,7 @@ struct KitAbout {
 struct KitPackage {
     std::string name;
     std::string description;
+    bool listed = true; // false for an empty description: no line in Easy Install
     KitAbout about;
     bool restart = false;
     std::vector<KitFile> files;
@@ -87,6 +89,22 @@ struct KitPicture {
     Place place;
 };
 
+// A file copied to the distribution disk and not installed.
+struct KitDocument {
+    std::string name;   // MacRoman
+    std::string source; // a UTF-8 .txt file, or MacBinary; looked for as a file's source
+    Place place;
+};
+
+// The layout of the distribution disk; every field empty without its key.
+struct KitDisk {
+    std::string folder;                           // holds the kit's files; empty for the root
+    std::vector<KitDocument> documents;           // at the root
+    std::vector<std::string> folders;             // empty folders at the root
+    std::vector<std::vector<std::string>> icons;  // rows of names in the disk's window
+    Place place;
+};
+
 struct Kit {
     std::string name;
     std::string minSystem;               // empty when absent
@@ -97,6 +115,7 @@ struct Kit {
     std::vector<KitBundle> bundles;
     std::vector<KitRequirement> requirements;
     int easyInstall = -1; // the bundle Easy Install installs, -1 for every package
+    KitDisk disk;
 };
 
 // Reads a kit and validates it against schema/macinstaller.schema.json,

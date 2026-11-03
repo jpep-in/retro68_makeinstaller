@@ -1,4 +1,4 @@
-# 14 · Kits en YAML validés par un JSON Schema
+# 12 · Kits en YAML validés par un JSON Schema
 
 Hôte : macOS, CLion 2025.3.1 ; Apple clang 17.0.0, CMake 4.3.3 ; yaml-cpp 0.9.0 et valijson 1.1.3 installés par Homebrew. Statut : compilé et exécuté sur l'hôte ; complétion essayée dans CLion par l'utilisateur. Date : 31 octobre 2026. Étape A4 de [PLAN.md](../PLAN.md), première partie.
 
@@ -60,7 +60,7 @@ Ces cas sont vérifiés par le test unitaire, avec la ligne et la colonne attend
 
 ## Limites
 
-- ~~InstallerScript lit et valide seulement~~ : la traduction en script, avec le contrat de protection, est faite depuis ([note 15](15-generation-du-script.md)) ; l'outil demande alors `-o SCRIPT.bin`.
+- ~~InstallerScript lit et valide seulement~~ : la traduction en script, avec le contrat de protection, est faite depuis ([note 13](13-generation-du-script.md)) ; l'outil demande alors `-o SCRIPT.bin`.
 - Les messages sont ceux de valijson, en anglais technique ; la liste des valeurs permises n'est pas rappelée (l'éditeur la montre).
 - Un `7.0` sans guillemets est accepté par l'outil comme le texte `7.0`, alors que l'éditeur le signale.
 - Paquets Linux de yaml-cpp et valijson non vérifiés ; VS Code demande l'extension YAML de Red Hat.
@@ -70,4 +70,4 @@ Ces cas sont vérifiés par le test unitaire, avec la ligne et la colonne attend
 | Date | Révision |
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
-| 31 octobre 2026 | Renvoi vers la note 15 : InstallerScript écrit maintenant le script et demande `-o`. |
+| 31 octobre 2026 | Renvoi vers la note 13 : InstallerScript écrit maintenant le script et demande `-o`. |

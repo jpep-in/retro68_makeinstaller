@@ -55,6 +55,49 @@
       "description": "Name of the bundle that Easy Install installs. Without it, Easy Install installs every package.",
       "type": "string",
       "minLength": 1
+    },
+    "disk": {
+      "description": "Layout of the distribution disk that MakeInstaller writes. Without it, the Installer, the script and the kit's files lie at the root, where the Finder places them.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "description": "Folder at the root of the disk that holds the kit's files; the script looks for them there. Without it, they lie at the root.",
+          "$ref": "#/definitions/macName"
+        },
+        "documents": {
+          "description": "Files copied to the root of the disk and not installed, such as a Read Me.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "source"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "$ref": "#/definitions/macName" },
+              "source": {
+                "description": "A text file in UTF-8, ending in .txt, becomes a TeachText document (type 'TEXT', creator 'ttxt') in MacRoman with CR line ends; any other file is MacBinary. Looked for as a source file is.",
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "folders": {
+          "description": "Empty folders created at the root, for another tool to fill after MakeInstaller.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/macName" }
+        },
+        "icons": {
+          "description": "Rows of icons in the window of the disk, from top to bottom, each from left to right: names of the Installer, the script, the folder, documents and folders. The window is sized to them, and the kit's files are set out in rows of three in their folder. Without it, the Finder places every icon.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/definitions/macName" }
+          }
+        }
+      }
     }
   },
   "definitions": {
@@ -120,7 +163,7 @@
           "minLength": 1
         },
         "version": {
-          "description": "Version shown: 2.0, 1.0.1.",
+          "description": "Version shown: 2.0, 1.0.1. Without it, the version of what the package installs: the 'vers' 1 resource of its first file, or else the version of its first resource.",
           "type": "string",
           "pattern": "^[0-9]{1,2}(\\.[0-9]){0,2}$"
         },
@@ -159,7 +202,7 @@
           "maxLength": 63
         },
         "description": {
-          "description": "Text shown in the Easy Install window when this package is to be installed.",
+          "description": "Line of the Easy Install window when this package is to be installed, such as \"• MacTCP version 2.0.6\". An empty text adds no line, for a package that another one's line covers; without it, the package's name. The window shows about six lines, then \"and other software.\"",
           "type": "string"
         },
         "about": { "$ref": "#/definitions/about" },
@@ -174,9 +217,23 @@
           "items": { "$ref": "#/definitions/file" }
         },
         "unless-present": {
-          "description": "Files whose presence on the target disk leaves the package out, with a message in Easy Install: the package is not listed in Custom Install. For a component that another one replaces, such as MacTCP under Open Transport.",
+          "description": "Files whose presence on the target disk leaves the package out: the package is not listed in Custom Install, and Easy Install says so once for all the packages that the same file leaves out. For a component that another one replaces, such as MacTCP under Open Transport.",
           "type": "array",
-          "items": { "$ref": "#/definitions/removal" }
+          "items": {
+            "type": "object",
+            "required": ["name", "folder"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "$ref": "#/definitions/macName" },
+              "folder": { "$ref": "#/definitions/folder" },
+              "path": { "$ref": "#/definitions/path" },
+              "label": {
+                "description": "What the file stands for in the message, such as \"Open Transport\" for \"Open Transport Library\". Without it, the file's name.",
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         },
         "remove": {
           "description": "Files deleted when this package is installed, such as an older version under another name. Deleted only if the package is installed.",

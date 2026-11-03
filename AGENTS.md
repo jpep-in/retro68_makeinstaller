@@ -10,7 +10,7 @@ Ne jamais remplacer un composant plus récent ni perdre une donnée de l'utilisa
 
 - Tout résultat porte son degré de certitude : constaté dans les sources, proposé, compilé, exécuté sur l'hôte, exécuté en émulation, validé sur matériel. Ce qui n'a pas été exécuté est dit.
 - Un essai significatif est consigné dans une note de [notes](notes/) : commande exacte, code de sortie, machine, System, mémoire, attendu, observé, limites, tableau des révisions.
-- Sous émulation, une cible ne se relit qu'après son démontage (« Put Away ») ou l'extinction du Macintosh : avant, ses dernières écritures peuvent rester dans le cache du volume. Sous System 7, la sortie de l'Installer ne suffit pas ; après un redémarrage, le ménage d'« Installer Cleanup » non plus ([note 19](notes/19-dossiers-speciaux-et-system-7.md)).
+- Sous émulation, une cible ne se relit qu'après son démontage (« Put Away ») ou l'extinction du Macintosh : avant, ses dernières écritures peuvent rester dans le cache du volume. Sous System 7, la sortie de l'Installer ne suffit pas ; après un redémarrage, le ménage d'« Installer Cleanup » non plus ([note 17](notes/17-dossiers-speciaux-et-system-7.md)).
 - Une case de la roadmap n'est cochée qu'avec un lien vers sa preuve. Le code et sa documentation changent ensemble.
 
 ## Code
@@ -36,15 +36,15 @@ Ne jamais remplacer un composant plus récent ni perdre une donnée de l'utilisa
 
 ## Langues
 
-Code, identifiants, commentaires, scripts et messages des programmes en anglais. Documentation en français. Termes techniques d'Apple tels qu'Inside Macintosh et les guides de l'Installer les emploient.
+Code, identifiants, commentaires, scripts et messages des programmes en anglais. Documentation en français, sauf le README : [README.md](README.md) en anglais, version par défaut, et sa traduction [README.fr.md](README.fr.md), qui changent ensemble. Termes techniques d'Apple tels qu'Inside Macintosh et les guides de l'Installer les emploient.
 
 ## Où trouver le reste
 
 - Plan, décisions, roadmap A0 à A8, risques, questions ouvertes : [PLAN.md](PLAN.md).
 - Études et essais : [notes](notes/README.md).
 - Provenance de chaque fichier : [PROVENANCE.md](PROVENANCE.md).
-- Couche commune des outils : [common](common/) ; tests et contre-épreuve hfsutils : [tests](tests/), [note 13](notes/13-couche-fichier-macbinary-hfs.md).
-- Script produit par InstallerScript et contrôle des types Rez : [note 15](notes/15-generation-du-script.md). Inventaire des ressources et des clauses du format 4, avec la part prise en charge : [note 20](notes/20-inventaire-du-format-4.md). Écran d'accueil : [note 21](notes/21-ecran-d-accueil.md). Fiche d'un paquet : [note 22](notes/22-fiche-d-un-paquet.md). System minimal et `insz` : [note 23](notes/23-version-minimale-du-system.md). Questions ouvertes du plan (Installer 4.0, mémoire, destinations) : [note 24](notes/24-questions-ouvertes.md). Accessoires de bureau selon le System de la cible : [note 25](notes/25-accessoires-de-bureau.md). Ensembles de paquets et installation standard choisie : [note 26](notes/26-ensembles-de-paquets.md). Fichier exigé et fichier qui écarte un paquet : [note 27](notes/27-conditions-sur-la-cible.md).
-- Disque de distribution : [note 16](notes/16-disque-de-distribution.md). Fonction `add_installer()` et exemple Retro68 : [cmake](cmake/add_installer.cmake), [examples/hello](examples/hello/), [note 17](notes/17-add-installer-et-exemple.md).
-- Ressources du System (profil P2), fonctions 68000 et matrice sous Snow : [functions](functions/), [note 18](notes/18-ressources-du-system.md).
-- Banc d'installation sous Snow, et sous QEMU `q800` pour Mac OS 8 : [prototypes/install-test](prototypes/install-test/), méthode dans les notes 09 à 12, 18 et 19.
+- Couche commune des outils : [common](common/) ; tests et contre-épreuve hfsutils : [tests](tests/), [note 11](notes/11-couche-fichier-macbinary-hfs.md).
+- Script produit par InstallerScript et contrôle des types Rez : [note 13](notes/13-generation-du-script.md). Inventaire des ressources et des clauses du format 4, avec la part prise en charge : [note 18](notes/18-inventaire-du-format-4.md). Écran d'accueil : [note 19](notes/19-ecran-d-accueil.md). Fiche d'un paquet : [note 20](notes/20-fiche-d-un-paquet.md). System minimal et `insz` : [note 21](notes/21-version-minimale-du-system.md). Questions ouvertes du plan (Installer 4.0, mémoire, destinations) : [note 22](notes/22-installer-4-0-memoire-et-disque-sans-system.md). Accessoires de bureau selon le System de la cible : [note 23](notes/23-accessoires-de-bureau.md). Ensembles de paquets et installation standard choisie : [note 24](notes/24-ensembles-de-paquets.md). Fichier exigé et fichier qui écarte un paquet : [note 25](notes/25-conditions-sur-la-cible.md). Disque rangé, messages groupés, version et icône de la fiche : [note 26](notes/26-disque-range-et-messages.md). Guide du développeur : [README.md](README.md) et [README.fr.md](README.fr.md).
+- Disque de distribution : [note 14](notes/14-disque-de-distribution.md). Fonction `add_installer()` et exemple Retro68 : [cmake](cmake/add_installer.cmake), [examples/hello](examples/hello/), [note 15](notes/15-add-installer-et-exemple.md).
+- Ressources du System (profil P2), fonctions 68000 et matrice sous Snow : [functions](functions/), [note 16](notes/16-ressources-du-system.md).
+- Banc d'installation sous Snow, et sous QEMU `q800` pour Mac OS 8 : [prototypes/install-test](prototypes/install-test/), méthode dans les notes 07 à 10, 16 et 17.

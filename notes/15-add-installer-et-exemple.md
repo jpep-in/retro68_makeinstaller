@@ -1,4 +1,4 @@
-# 17 · Fonction CMake `add_installer()` et exemple
+# 15 · Fonction CMake `add_installer()` et exemple
 
 Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, GNU Make 3.81, Ninja 1.13.1, toolchain Retro68 locale (GCC 12.2.0 m68k, Rez, libhfs, hfsutils). Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), lancé par [snow-install.sh](../prototypes/install-test/snow-install.sh) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais avec son Finder ; Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `60b03af` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; exemple installé et lancé en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026. Étape A6 de [PLAN.md](../PLAN.md).
 
@@ -124,13 +124,13 @@ Code de sortie de `snow-runner` : 0. Déroulé, en temps émulé :
 
 La cible relue après l'essai contient le fichier « Desktop » du Finder et le dossier « Hello Folder », où se trouve Hello (`APPL`/`MIex`, fork de ressources de 12 586 octets, fork de données vide). Il n'y a pas de dossier « Installer Temp ». Les dates de création et de modification sont celles de la source. Le fork de ressources est identique à celui de `Hello.bin`, sauf 30 octets entre les positions 48 et 125. Ces octets se trouvent dans la zone de l'en-tête réservée au système (octets 16 à 127), où l'on lit après l'installation le nom, le type et le creator du fichier. L'auteur de cette écriture, l'Installer ou le Resource Manager, n'est pas établi.
 
-Trois passages préalables ont servi à placer les clics. Au premier, le double-clic à la position de l'Installer de la note 16 a ouvert Hello depuis le disque de distribution. Le Finder range en effet les icônes neuves dans l'ordre alphabétique de leurs noms, et Hello vient avant Installation. Hello a donc aussi tourné depuis ce disque.
+Trois passages préalables ont servi à placer les clics. Au premier, le double-clic à la position de l'Installer de la note 14 a ouvert Hello depuis le disque de distribution. Le Finder range en effet les icônes neuves dans l'ordre alphabétique de leurs noms, et Hello vient avant Installation. Hello a donc aussi tourné depuis ce disque.
 
-![Le dossier créé par l'Installer sur Cible, avec Hello.](captures/17-dossier-installe.png)
+![Le dossier créé par l'Installer sur Cible, avec Hello.](captures/15-dossier-installe.png)
 
 *Le dossier « Hello Folder » créé par l'Installer sur Cible, avec Hello.*
 
-![Hello, lancé depuis Cible après l'installation.](captures/17-hello-installe.png)
+![Hello, lancé depuis Cible après l'installation.](captures/15-hello-installe.png)
 
 *Hello, lancé depuis Cible après l'installation.*
 
@@ -148,7 +148,7 @@ Trois passages préalables ont servi à placer les clics. Au premier, le double-
 - Le nom des disques est `<nom>.dsk` et `<nom>.hda`, sans option pour le changer.
 - Chaque reconstruction de l'application lui donne une nouvelle date de création, que Rez lui attribue. Le script et les disques sont donc réécrits à chaque fois.
 - Générateurs Make et Ninja seulement ; Xcode n'a pas été essayé.
-- Un seul cas sous Snow, une installation sur une cible vide. Les cas de version, plus ancienne ou plus récente sur la cible, reposent sur les mêmes règles et ont été essayés dans les notes 12, 15 et 16.
+- Un seul cas sous Snow, une installation sur une cible vide. Les cas de version, plus ancienne ou plus récente sur la cible, reposent sur les mêmes règles et ont été essayés dans les notes 10, 13 et 14.
 - Plus en System 6.0.8 seulement ; clics à des instants fixes, vérifiés par les captures et la relecture de la cible.
 
 ## Révisions

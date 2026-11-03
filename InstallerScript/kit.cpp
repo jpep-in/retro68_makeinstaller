@@ -69,7 +69,8 @@ std::vector<KitFile> kitFiles(const std::string& file, const YAML::Node& list)
     std::vector<KitFile> files;
     for (const YAML::Node& entry : list)
         files.push_back({macRoman(file, entry["name"]), entry["source"] ? entry["source"].as<std::string>() : "",
-                         entry["folder"].as<std::string>(), optional(file, entry["path"]), placeOf(file, entry)});
+                         entry["folder"].as<std::string>(), optional(file, entry["path"]), placeOf(file, entry),
+                         optional(file, entry["label"])});
     return files;
 }
 
@@ -208,6 +209,7 @@ Kit loadKit(const std::string& path)
         KitPackage package;
         package.name = macRoman(path, p["name"]);
         package.description = optional(path, p["description"]);
+        package.listed = !p["description"] || !package.description.empty();
         package.about = kitAbout(path, p["about"]);
         package.restart = p["restart"] && p["restart"].as<bool>();
         package.files = kitFiles(path, p["files"]);
@@ -250,7 +252,7 @@ Kit loadKit(const std::string& path)
         KitRequirement requirement;
         requirement.place = placeOf(path, r);
         requirement.file = {macRoman(path, r["name"]), "", r["folder"].as<std::string>(), optional(path, r["path"]),
-                            requirement.place};
+                            requirement.place, ""};
         requirement.version = versVersion(r["version"].as<std::string>());
         if (r["before-system"])
             requirement.beforeSystem = versVersion(r["before-system"].as<std::string>());
@@ -264,6 +266,19 @@ Kit loadKit(const std::string& path)
                 kit.easyInstall = static_cast<int>(k);
         if (kit.easyInstall < 0)
             throw Error(where(placeOf(path, easy)) + "no bundle is named \"" + easy.as<std::string>() + "\"");
+    }
+    if (const YAML::Node disk = doc["disk"]) {
+        kit.disk.place = placeOf(path, disk);
+        kit.disk.folder = optional(path, disk["folder"]);
+        for (const YAML::Node& d : disk["documents"])
+            kit.disk.documents.push_back({macRoman(path, d["name"]), d["source"].as<std::string>(), placeOf(path, d)});
+        for (const YAML::Node& f : disk["folders"])
+            kit.disk.folders.push_back(macRoman(path, f));
+        for (const YAML::Node& row : disk["icons"]) {
+            kit.disk.icons.emplace_back();
+            for (const YAML::Node& name : row)
+                kit.disk.icons.back().push_back(macRoman(path, name));
+        }
     }
     return kit;
 }

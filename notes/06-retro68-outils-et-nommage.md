@@ -1,4 +1,4 @@
-# 07 · Retro68 : outils, image disque et nommage
+# 06 · Retro68 : outils, image disque et nommage
 
 Statut : constaté dans les sources de Retro68 (clone local, dernier commit `83b9c8d2c5` du 20 novembre 2025).
 

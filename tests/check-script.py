@@ -114,13 +114,15 @@ check(raw_res[("ICN#", 1024)] == ICON and raw_res[("icl4", 1024)] == bytes(512) 
 
 check([(s["flags"], len(s["rules"])) for s in res[("infr", 765)]["sets"]] == [(0x8000, 13)],
       "framework 765: the target's System, then six rules per copied file")
-check([(s["flags"], len(s["rules"])) for s in res[("infr", 1)]["sets"]] == [(0, 3), (0, 4)],
-      "Easy Install: one set per package, Notes going in the System Folder")
+check([(s["flags"], len(s["rules"])) for s in res[("infr", 1)]["sets"]] == [(0, 3), (0, 4), (0, 1)],
+      "Easy Install: one set per package, Notes going in the System Folder, then the message")
 system_rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
 notes_first = system_rules[res[("infr", 1)]["sets"][1]["rules"][0]["id"]]
-check([c["clause"] for c in notes_first] == ["checkAnyNonAssertion", "addUserDescription"]
-      and "the target disk lacks" in notes_first[1]["text"],
-      "Notes is left out, with a message, on a disk without a System")
+note = system_rules[res[("infr", 1)]["sets"][2]["rules"][0]["id"]]
+check([c["clause"] for c in notes_first] == ["checkAnyNonAssertion"]
+      and [c["clause"] for c in note] == ["checkAnyNonAssertion", "addUserDescription"]
+      and note[1]["text"] == "The selected disk has no installed System: Notes cannot be installed.\r",
+      "Notes is left out silently on a disk without a System, the message after the packages")
 check(res[("intf", 1)]["path"] == "special-macs:System", "the System file of the target, for that fact")
 check([(s["flags"], len(s["rules"])) for s in res[("infr", 766)]["sets"]] == [(0x8000, 2)],
       "Custom Install: one rule per package")
@@ -180,7 +182,8 @@ check([rules[i] for i in first] == [["checkFileRsrcForkExists", "addAssertion"],
 easy = [[r["id"] for r in s["rules"]] for s in res[("infr", 1)]["sets"]]
 error = ["checkAnyAssertion", "checkAnyNonAssertion", "reportVolError"]
 check(len(easy[0]) == 1 and rules[easy[0][0]] == error
-      and clauses[easy[0][0]][2]["text"] == "Test Kit needs System 6.0.8 or later on the target disk.\r",
+      and clauses[easy[0][0]][2]["text"] == "The selected disk named '^0' has a System earlier than 6.0.8. This software cannot be installed on this disk."
+      " Please click Switch Disk to choose a different disk.\r",
       "Easy Install: the message when the System is too old")
 check(rules[easy[1][0]] == ["checkAnyAssertion", "checkAnyNonAssertion"], "Easy Install: then no package")
 check(rules[res[("infr", 766)]["sets"][0]["rules"][0]["id"]] == error, "Custom Install: the same message")
@@ -331,9 +334,15 @@ check([(res[("inrf", i)]["codeID"], res[("inrf", i)]["refCon"]) for i in range(2
       "four questions to each copy of checkResource")
 check([len(s["rules"]) for s in res[("infr", 765)]["sets"]] == [9],
       "framework 765: the target's System, then four facts per resource")
-check([len(s["rules"]) for s in res[("infr", 1)]["sets"]] == [6, 5],
-      "Easy Install: no System, taken, unreadable, up to date, newer for a resource replaced by name, add")
+check([len(s["rules"]) for s in res[("infr", 1)]["sets"]] == [1, 6, 5],
+      "Easy Install: the volume error, then per package no System, taken, unreadable, up to date,"
+      " newer for a resource replaced by name, add")
 rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
+volume_error = rules[res[("infr", 1)]["sets"][0]["rules"][0]["id"]]
+check([c["clause"] for c in volume_error] == ["checkAnyNonAssertion", "reportVolError"]
+      and "has no installed System. This software cannot be installed on this disk." in volume_error[1]["text"]
+      and [c["clause"] for c in rules[res[("infr", 1)]["sets"][1]["rules"][0]["id"]]] == ["checkAnyNonAssertion"],
+      "every package needs a System: one volume error, and each package left out silently")
 custom = rules[res[("infr", 766)]["sets"][0]["rules"][0]["id"]]
 check([c["clause"] for c in custom] == ["checkAnyAssertion"] + ["checkAnyNonAssertion"] * 3 + ["addCustomItems"],
       "Custom Install lists the driver if the target has a System, unless newer, unreadable or its ID taken")
@@ -449,8 +458,9 @@ for code, block in [(3000, "01208000" + b"STR ".hex() + "0000" + "0002" + "0004"
           f"'infn' {code}: where the version is, and the desk accessory's name")
 check([len(s["rules"]) for s in res[("infr", 765)]["sets"]] == [8],
       "framework 765: the target's System, whether it is 7, three facts per desk accessory")
-check([len(s["rules"]) for s in res[("infr", 1)]["sets"]] == [5, 5],
-      "Easy Install: no System, unreadable, up to date, the package for System 7, else the one for System 6")
+check([len(s["rules"]) for s in res[("infr", 1)]["sets"]] == [1, 5, 5],
+      "Easy Install: the volume error, then no System, unreadable, up to date, the package for System 7,"
+      " else the one for System 6")
 rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
 custom = [[c["clause"] for c in rules[r["id"]]] for r in res[("infr", 766)]["sets"][0]["rules"]]
 check(custom[:2] == [["checkAnyAssertion"] + ["checkAnyNonAssertion"] * 3 + ["addCustomItems"],
@@ -536,8 +546,9 @@ check(len(both) == 4, "a bundle is hidden when one of its packages would be")
 easy = res[("infr", 1)]["sets"]
 easy_added = [x["id"] for st in easy for r in st["rules"] for c in rules[r["id"]] if c["clause"] == "addPackages"
               for x in c["packages"]]
-check(len(easy) == 3 and len(easy[0]["rules"]) == 1 and sorted(easy_added) == [1000, 1002, 1502],
-      f"Easy Install: the bundle's description, then its packages only: {easy_added}")
+check(len(easy) == 4 and len(easy[0]["rules"]) == 1 and sorted(easy_added) == [1000, 1002, 1502],
+      f"Easy Install: the bundle's description, its packages only, then the message for a disk without a System:"
+      f" {easy_added}")
 result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
 check(result.returncode == 0 and not result.stderr, f"the bundle script passes --check: {result.stderr}")
 
@@ -576,7 +587,7 @@ requires:
   - { name: AppleTalk, folder: system-folder, version: "58.0", before-system: "7.0", message: Run the network installer first. }
 packages:
   - name: Payload
-    unless-present: [{ name: Open Transport Library, folder: extensions }]
+    unless-present: [{ name: Open Transport Library, folder: extensions, label: Open Transport }]
     files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
 """
 result = installer_script(CONDITION_KIT)
@@ -591,9 +602,10 @@ check(clauses(easy[0]["rules"][0]) == ["checkAnyAssertion", "checkAnyNonAssertio
       and rules[easy[0]["rules"][0]["id"]][3]["text"] == "Run the network installer first.\r",
       f"Easy Install: the requirement's message first: {clauses(easy[0]['rules'][0])}")
 check(clauses(easy[1]["rules"][0]) == ["checkAnyAssertion", "checkAnyNonAssertion", "checkAnyNonAssertion"]
-      and clauses(easy[1]["rules"][1]) == ["checkAnyAssertion", "addUserDescription"]
-      and "is on the target disk" in rules[easy[1]["rules"][1]["id"]][1]["text"],
-      "the package stops on the requirement, then on the file that leaves it out")
+      and clauses(easy[1]["rules"][1]) == ["checkAnyAssertion"]
+      and clauses(easy[-1]["rules"][-1]) == ["checkAnyAssertion", "addUserDescription"]
+      and rules[easy[-1]["rules"][-1]["id"]][1]["text"] == "The selected disk has Open Transport: Payload is not installed.\r",
+      "the package stops on the requirement, then on the file that leaves it out, named by its label")
 custom = res[("infr", 766)]["sets"][0]["rules"]
 check(clauses(custom[0])[-1] == "reportVolError" and clauses(custom[1]).count("checkAnyNonAssertion") == 3,
       "Custom Install: the requirement's message, and the package hidden by the file")
@@ -604,6 +616,33 @@ check(any(c["clause"] == "checkFileVersion" and c.get("fileSpec") == 4001 for g 
       "framework 765 reads the required file's version, and the System bound")
 result = subprocess.run([tool, "--check", script], capture_output=True, text=True)
 check(result.returncode == 0 and not result.stderr, f"the conditions script passes --check: {result.stderr}")
+
+# Two packages that one file leaves out share one message, on the first;
+# an empty description adds no line.
+result = installer_script("""\
+name: Test Kit
+packages:
+  - name: One
+    about: { text: What One holds. }
+    unless-present: [{ name: Open Transport Library, folder: extensions, label: Open Transport }]
+    files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
+  - name: Two
+    description: ""
+    unless-present: [{ name: Open Transport Library, folder: extensions }]
+    files: [{ name: Notes, source: Notes.bin, folder: target-disk }]
+""")
+check(result.returncode == 0, f"kit with a shared condition accepted: {result.stderr}")
+res = {(t, i): codec.decode(t, d) for t, i, _, _, d in codec.resources(script)}
+rules = {i: v["clauses"] for (t, i), v in res.items() if t == "inrl"}
+easy = res[("infr", 1)]["sets"]
+texts = [[c.get("text") for c in rules[r["id"]] if c["clause"] == "addUserDescription"] for s in easy for r in s["rules"]]
+flat = [x for tx in texts for x in tx]
+check(texts[-1] == ["The selected disk has Open Transport: One and Two are not installed.\r"]
+      and sum("not installed" in x for x in flat) == 1,
+      f"one message for both packages, after their lines: {texts}")
+check(flat.count("One\r") == 1 and "Two\r" not in flat, f"One's line, none for Two: {texts}")
+check(res[("inpc", 1000)]["version"] == "02008000",
+      f"without a version in the kit, the window shows the file's 'vers' 1: {res[('inpc', 1000)]}")
 
 print("failed" if failures else "all checks passed")
 sys.exit(1 if failures else 0)

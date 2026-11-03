@@ -1,10 +1,10 @@
-# 12 · Contrat A0 : même version, fichier sans `vers`, framework global
+# 10 · Contrat A0 : même version, fichier sans `vers`, framework global
 
 Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), lancé par [snow-install.sh](../prototypes/install-test/snow-install.sh) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (volume « System 6.0.8 ») ; Installer 4.0.3 français (System 7.5) du corpus. Statut : exécuté sur l'hôte et en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A0 de [PLAN.md](../PLAN.md).
 
 ## Objet
 
-L'utilisateur a tranché le 31 octobre 2026 les deux cas que la [note 11](11-paquets-dialogue-et-invc.md) laissait ouverts :
+L'utilisateur a tranché le 31 octobre 2026 les deux cas que la [note 09](09-paquets-dialogue-et-invc.md) laissait ouverts :
 
 - en installation personnalisée, un composant de même version est proposé pour réparation ; seul un composant strictement plus récent est masqué ;
 - un fichier présent sans ressource `vers` n'est pas touché : paquet non ajouté, message à l'écran.
@@ -78,7 +78,7 @@ Avec `--guard`, les règles 1500, 1503 et 1504 commencent par `checkFileRsrcFork
 | h1 | `vers` 2.0 | proposé et réinstallé, comme a1 |
 | h2 | `vers` 3.0 | masqué, Notes seul installé, comme a2 |
 
-![Cas h3 : fichier sans `vers` laissé tel quel, message de l'installation standard.](captures/12-sans-vers-intact.png)
+![Cas h3 : fichier sans `vers` laissé tel quel, message de l'installation standard.](captures/10-sans-vers-intact.png)
 
 *Cas h3 : fichier sans `vers` laissé tel quel, message de l'installation standard.*
 
@@ -88,7 +88,7 @@ Avec `--guard`, les règles 1500, 1503 et 1504 commencent par `checkFileRsrcFork
 - **Exécuté en émulation.** Les deux décisions s'écrivent avec les clauses standard : aucun code n'est nécessaire pour un fichier dont la version est dans `vers` 1.
 - **Exécuté en émulation.** Le framework global 765 est évalué avant les frameworks 1 et 766, et ses assertions leur servent.
 - **Exécuté en émulation.** `checkFileVersion` compare les quatre octets de la version : `$02008001` n'est pas atteint par une cible en `$02008000` (cas a1), il l'est par `$03008000` (cas a2). « Strictement plus récent » s'écrit donc avec la version source plus un.
-- **Exécuté en émulation.** À version égale, l'installation personnalisée réinstalle sans dialogue ; le dialogue de la note 11 ne concerne que les versions plus récentes.
+- **Exécuté en émulation.** À version égale, l'installation personnalisée réinstalle sans dialogue ; le dialogue de la note 09 ne concerne que les versions plus récentes.
 
 ## Limites
 

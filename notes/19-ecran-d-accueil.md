@@ -1,10 +1,10 @@
-# 21 · Écran d'accueil
+# 19 · Écran d'accueil
 
-Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils), ImageMagick 7.1.2, QEMU 11.1.0. Bancs de la [note 19](19-dossiers-speciaux-et-system-7.md) : Snow v1.5.0, Macintosh Plus de 4 Mo en System 6.0.8 et SE/30 en System 7.0.1 ; QEMU `q800` en Mac OS 8.1 français, écran de 640 × 480 en 256 couleurs. Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `0b780dd` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; écrans d'accueil exécutés en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026.
+Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils), ImageMagick 7.1.2, QEMU 11.1.0. Bancs de la [note 17](17-dossiers-speciaux-et-system-7.md) : Snow v1.5.0, Macintosh Plus de 4 Mo en System 6.0.8 et SE/30 en System 7.0.1 ; QEMU `q800` en Mac OS 8.1 français, écran de 640 × 480 en 256 couleurs. Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `0b780dd` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; écrans d'accueil exécutés en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026.
 
 ## Objet
 
-Sans écran d'accueil, l'Installer s'ouvre directement sur l'installation standard ([note 20](20-inventaire-du-format-4.md)). Un kit peut maintenant en donner un, en noir et blanc, et en couleur s'il le souhaite.
+Sans écran d'accueil, l'Installer s'ouvre directement sur l'installation standard ([note 18](18-inventaire-du-format-4.md)). Un kit peut maintenant en donner un, en noir et blanc, et en couleur s'il le souhaite.
 
 ## Ce que dit le guide
 
@@ -55,7 +55,7 @@ Le fichier de dépendances (`--depfile`) cite les images, et `add_installer()` r
 
 ## Essais en émulation
 
-Le kit des dossiers de la note 19, avec deux images de 433 × 220 faites par ImageMagick (`-monochrome`, puis `-colors 64`), passe par InstallerScript et MakeInstaller. L'Installer est lancé depuis le disque de distribution, comme dans la note 19.
+Le kit des dossiers de la note 17, avec deux images de 433 × 220 faites par ImageMagick (`-monochrome`, puis `-colors 64`), passe par InstallerScript et MakeInstaller. L'Installer est lancé depuis le disque de distribution, comme dans la note 17.
 
 | Machine, System | Écran | Après le bouton |
 | --- | --- | --- |
@@ -67,11 +67,11 @@ Un second kit reprend les deux images de NSI, une PICT version 1 faite de texte 
 
 Codes de sortie : 0 pour chaque `snow-runner`, par fin de délai ; 0 pour QEMU.
 
-![Écran d'accueil noir et blanc, sur un Plus en System 6.0.8.](captures/21-accueil-noir-et-blanc.png)
+![Écran d'accueil noir et blanc, sur un Plus en System 6.0.8.](captures/19-accueil-noir-et-blanc.png)
 
 *Écran d'accueil noir et blanc, sur un Plus en System 6.0.8.*
 
-![Écran d'accueil couleur, sous Mac OS 8.1.](captures/21-accueil-couleur.png)
+![Écran d'accueil couleur, sous Mac OS 8.1.](captures/19-accueil-couleur.png)
 
 *Écran d'accueil couleur, sous Mac OS 8.1.*
 

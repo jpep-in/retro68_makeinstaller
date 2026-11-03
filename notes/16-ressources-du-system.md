@@ -1,10 +1,10 @@
-# 18 · Ressources du System (profil P2)
+# 16 · Ressources du System (profil P2)
 
 Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, toolchain Retro68 locale (GCC 12.2.0 m68k, Rez, libhfs, hfsutils). Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), lancé par [snow-install.sh](../prototypes/install-test/snow-install.sh) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais avec son Finder ; Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `086aba8` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; scripts exécutés en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026. Étape A7, première partie, de [PLAN.md](../PLAN.md).
 
 ## Objet
 
-Installer des ressources dans le fichier System de la cible sans jamais remplacer une ressource plus récente : le profil P2 du plan. Le besoin vient du kit réseau de Mamba ([note 08](08-cas-usage-kit-reseau-mamba.md)) : un driver Ethernet et les ressources d'AppleTalk vont dans le System. Le profil est écrit et essayé ici sur des ressources de test, écrites pour le projet ; le kit de Mamba est la partie suivante de l'étape.
+Installer des ressources dans le fichier System de la cible sans jamais remplacer une ressource plus récente : le profil P2 du plan. Le besoin vient du kit réseau de Mamba : un driver Ethernet et les ressources d'AppleTalk vont dans le System. Le profil est écrit et essayé ici sur des ressources de test, écrites pour le projet ; le kit de Mamba est la partie suivante de l'étape.
 
 ## Besoin
 
@@ -162,15 +162,15 @@ Le premier passage plaçait aussi la règle « plus récente, remplacée par nom
 
 Après chaque installation, « Quitter » ramène au Finder ; aucun dossier « Installer Temp » ne reste sur Cible.
 
-![Cas taken : trois paquets laissés de côté, leur ID étant pris.](captures/18-id-pris.png)
+![Cas taken : trois paquets laissés de côté, leur ID étant pris.](captures/16-id-pris.png)
 
 *Cas taken : trois paquets laissés de côté, leur ID étant pris.*
 
-![Cas unreadable : trois paquets laissés tels quels, leur version étant illisible.](captures/18-version-illisible.png)
+![Cas unreadable : trois paquets laissés tels quels, leur version étant illisible.](captures/16-version-illisible.png)
 
 *Cas unreadable : trois paquets laissés tels quels, leur version étant illisible.*
 
-![Cas full : l'Installer refuse faute de place, avant toute écriture.](captures/18-disque-plein.png)
+![Cas full : l'Installer refuse faute de place, avant toute écriture.](captures/16-disque-plein.png)
 
 *Cas full : l'Installer refuse faute de place, avant toute écriture.*
 
@@ -181,7 +181,7 @@ Après chaque installation, « Quitter » ramène au Finder ; aucun dossier « I
 | damaged : `DRVR` 62 2.0, de 37 octets au lieu de 30 | les six paquets, « Test Driver » compris | « Test Driver » | `DRVR` 62 réparé : 30 octets, version 2.0 |
 | newer | « Pair A », « Pair B », « Big Header » seulement (capture) | « Pair A » | les 3.0 conservées, `DRVR` 60 et `'MIhd'` 129 posés |
 
-![Installation personnalisée sur la cible plus récente : les trois paquets plus récents ne sont pas proposés.](captures/18-personnalisee-plus-recente.png)
+![Installation personnalisée sur la cible plus récente : les trois paquets plus récents ne sont pas proposés.](captures/16-personnalisee-plus-recente.png)
 
 *Installation personnalisée sur la cible plus récente : les trois paquets plus récents ne sont pas proposés.*
 
@@ -196,13 +196,13 @@ La cible est le disque de démarrage « System 6.0.8 », que l'Installer propose
 
 Après le redémarrage, le dossier système porte un dossier « Installer Temp », qui contient l'ancien System, et un fichier « Installer Cleanup » de type `INIT` et de creator `kajr`. Un second démarrage de la même copie, 90 secondes jusqu'au Finder, les laisse en place.
 
-Révisé : ces essais arrêtaient l'émulateur sans démonter le disque. Rejoué avec « Shut Down » après le redémarrage, le cas ne laisse ni « Installer Temp » ni « Installer Cleanup » : le ménage fait au démarrage restait dans le cache du volume ([note 19](19-dossiers-speciaux-et-system-7.md)).
+Révisé : ces essais arrêtaient l'émulateur sans démonter le disque. Rejoué avec « Shut Down » après le redémarrage, le cas ne laisse ni « Installer Temp » ni « Installer Cleanup » : le ménage fait au démarrage restait dans le cache du volume ([note 17](17-dossiers-speciaux-et-system-7.md)).
 
-![Disque de démarrage : il faut la place d'un System entier.](captures/18-demarrage-place.png)
+![Disque de démarrage : il faut la place d'un System entier.](captures/16-demarrage-place.png)
 
 *Disque de démarrage : il faut la place d'un System entier.*
 
-![Disque de démarrage : l'installation réussie demande un redémarrage.](captures/18-demarrage-redemarrer.png)
+![Disque de démarrage : l'installation réussie demande un redémarrage.](captures/16-demarrage-redemarrer.png)
 
 *Disque de démarrage : l'installation réussie demande un redémarrage.*
 
@@ -214,11 +214,11 @@ Révisé : ces essais arrêtaient l'émulateur sans démonter le disque. Rejoué
 - **Exécuté en émulation.** La suppression par nom, suivie de la copie de la ressource de même nom, est acceptée par l'Installer 4.0.3 ; la ressource supprimée emporte celles qu'elle possède.
 - **Exécuté en émulation.** L'Installer 4.0.3 juge un script endommagé quand un `inra` demande, par `nameMustMatch`, une ressource sans nom.
 - **Exécuté en émulation.** Sans System, ou sans Finder à côté du System, `tgtRequired` arrête l'installation par une alerte, avant toute écriture ; sur un disque trop plein aussi.
-- **Exécuté en émulation.** Pour changer le System actif, l'Installer demande la place d'un System entier (599 Ko pour un System de 575 Ko) et redémarre le Macintosh ; « Installer Cleanup » retire ensuite « Installer Temp » au démarrage (révisé par la [note 19](19-dossiers-speciaux-et-system-7.md)).
+- **Exécuté en émulation.** Pour changer le System actif, l'Installer demande la place d'un System entier (599 Ko pour un System de 575 Ko) et redémarre le Macintosh ; « Installer Cleanup » retire ensuite « Installer Temp » au démarrage (révisé par la [note 17](17-dossiers-speciaux-et-system-7.md)).
 
 ## Limites
 
-- Plus et System 6.0.8 seulement : ni System 7, où le System est de type `zsys` et le nettoyage d'« Installer Temp » peut différer, ni SE/30, ni matériel. System 7.0.1, 7.5.3 et Mac OS 8.1 sont essayés dans la [note 19](19-dossiers-speciaux-et-system-7.md).
+- Plus et System 6.0.8 seulement : ni System 7, où le System est de type `zsys` et le nettoyage d'« Installer Temp » peut différer, ni SE/30, ni matériel. System 7.0.1, 7.5.3 et Mac OS 8.1 sont essayés dans la [note 17](17-dossiers-speciaux-et-system-7.md).
 - Ressources de test seulement : aucun composant réel, ni le driver de Dayna ni AppleTalk ; c'est la partie suivante d'A7, avec le manifeste du kit de Mamba.
 - Non essayés : un paquet dont une ressource remplacée par nom est plus récente et un autre composant plus ancien (le paquet est laissé de côté, sans message) ; l'installation personnalisée des cas unreadable et taken ; un System présent mais illisible pour `checkResource` ; une ressource protégée (`resProtected`).
 - Le contenu d'« Installer Temp » n'a été relu qu'au premier niveau.
@@ -229,4 +229,4 @@ Révisé : ces essais arrêtaient l'émulateur sans démonter le disque. Rejoué
 | Date | Révision |
 | --- | --- |
 | 1er novembre 2026 | Rédaction. |
-| 1er novembre 2026 | « Installer Temp » et « Installer Cleanup » restaient par un défaut du banc, qui ne démontait pas le disque : correction et renvoi vers la note 19. |
+| 1er novembre 2026 | « Installer Temp » et « Installer Cleanup » restaient par un défaut du banc, qui ne démontait pas le disque : correction et renvoi vers la note 17. |

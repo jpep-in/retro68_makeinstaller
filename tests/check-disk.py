@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Checks the distribution disks that MakeInstaller writes: reads them back
-with hfsutils, independent of libhfs as MakeInstaller calls it, and checks
-that a stale script, a file too large for a fixed size, a file that is not
-the Installer, and two files of one name are refused.
+with hfsutils, independent of libhfs as MakeInstaller calls it, checks the
+layout that a kit's "disk" key sets, and checks that a stale script, a file
+too large for a fixed size, a file that is not the Installer, two files of
+one name and an incomplete layout are refused.
 
 Usage: python3 -I tests/check-disk.py INSTALLERSCRIPT MAKEINSTALLER REZ WORK_FOLDER
 hfsutils (hmount, hls, hcopy) is looked for beside REZ.
@@ -32,13 +33,15 @@ def check(ok, what):
         failures += 1
 
 
-def macbinary(name, data, file_type, creator, vers=None):
-    """A MacBinary file written by Rez, with a 'vers' 1 resource if given."""
+def macbinary(name, data, file_type, creator, vers=None, resources=""):
+    """A MacBinary file written by Rez, with a 'vers' 1 resource if given,
+    and the resources that the Rez text RESOURCES describes."""
     with open(f"{work}/{name}.data", "wb") as f:
         f.write(data)
     with open(f"{work}/{name}.r", "w") as f:
         if vers:
             f.write(f"data 'vers' (1) {{ $\"{vers} 0000 0332 2E30 0332 2E30\" }};\n")
+        f.write(resources)
     subprocess.run([rez, f"{work}/{name}.r", "--data", f"{work}/{name}.data", "-o", f"{work}/{name}.bin",
                     "-t", file_type, "-c", creator], check=True)
 
@@ -63,13 +66,50 @@ def run_env(*args):
     return subprocess.run(list(args), env=env, capture_output=True, text=True, check=True).stdout.split("\n")[:-1]
 
 
+def finder_info(image):
+    """Finder information of every file and folder, read from the catalog
+    B-tree directly, since hfsutils does not show icon positions: path from
+    the root (":" for the root itself) -> (flags, (v, h), window rectangle
+    and view for a folder, or None for a file). Enough for the small
+    volumes of this test: the catalog lies in its first extent."""
+    disk = open(image, "rb").read()
+    mdb = disk[1024:1536]
+    block_size, first_block = struct.unpack_from(">L", mdb, 0x14)[0], struct.unpack_from(">H", mdb, 0x1C)[0]
+    start = first_block * 512 + struct.unpack_from(">H", mdb, 0x96)[0] * block_size
+    node = lambda n: disk[start + n * 512:start + (n + 1) * 512]
+    leaf = struct.unpack_from(">L", node(0), 14 + 10)[0]  # bthFNode
+    names, info = {}, {}
+    while leaf:
+        data = node(leaf)
+        for k in range(struct.unpack_from(">H", data, 10)[0]):
+            at = struct.unpack_from(">H", data, 510 - 2 * k)[0]
+            parent = struct.unpack_from(">L", data, at + 2)[0]
+            name = data[at + 7:at + 7 + data[at + 6]].decode("mac_roman")
+            rec = at + 1 + data[at] + (1 + data[at]) % 2  # key, padded to a word
+            if data[rec] == 1:  # folder: DInfo at 22
+                folder_id = struct.unpack_from(">L", data, rec + 6)[0]
+                names[folder_id] = (parent, name)
+                rect = struct.unpack_from(">4h", data, rec + 22)
+                flags, v, h, view = struct.unpack_from(">HhhH", data, rec + 30)
+                info[(parent, name)] = (flags, (v, h), rect, view)
+            elif data[rec] == 2:  # file: FInfo at 4
+                flags, v, h = struct.unpack_from(">Hhh", data, rec + 12)
+                info[(parent, name)] = (flags, (v, h), None, None)
+        leaf = struct.unpack_from(">L", data, 0)[0]  # fLink
+
+    def path(parent, name):
+        return name if parent == 2 else path(*names[parent]) + ":" + name
+    return {path(p, n) if p != 1 else ":": v for (p, n), v in info.items()}
+
+
 def kit(text, name="kit.yaml"):
     with open(f"{work}/{name}", "w") as f:
         f.write(text)
     return f"{work}/{name}"
 
 
-macbinary("Installer", b"not really the Installer", "APPL", "kajr")
+# A bundle, as the real Installer has, without the Finder's hasBundle flag.
+macbinary("Installer", b"not really the Installer", "APPL", "kajr", resources="data 'BNDL' (128) { $\"6B616A72 0000 0000\" };\n")
 raw = bytearray(open(f"{work}/Installer.bin", "rb").read())
 raw[73] |= 0x01   # hasBeenInited, as on a disk a Finder has seen
 raw[101] |= 0x01  # isOnDesk
@@ -145,6 +185,59 @@ result = run(maker, SAME, "--installer", f"{work}/Installer.bin", "--script", f"
              "-o", f"{work}/x.dsk")
 check(result.returncode == 3 and "two files would be named \"Installer\"" in result.stderr,
       f"name taken by the Installer refused: {result.stderr}")
+
+# Layout: the kit's files in a folder, a text document, an empty folder,
+# and the icons in two rows.
+with open(f"{work}/Read Me.txt", "w", encoding="utf-8") as f:
+    f.write("Caf\u00e9\nsecond line\n")
+LAID = kit("""\
+name: Test Kit
+packages:
+  - name: Payload
+    files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
+disk:
+  folder: Files
+  documents: [{ name: Read Me, source: Read Me.txt }]
+  folders: [Extras]
+  icons:
+    - [Installer, Laid Script, Read Me]
+    - [Extras, Files]
+""", "laid.yaml")
+check(run(tool, LAID, "-o", f"{work}/Laid Script.bin", "--rez", f"{work}/Laid Script.r").returncode == 0,
+      "script of the laid-out kit written")
+check('"Test Kit:Files:Payload"' in open(f"{work}/Laid Script.r", encoding="utf-8").read(),
+      "the script looks for the kit's file in its folder")
+result = run(maker, LAID, "--installer", f"{work}/Installer.bin", "--script", f"{work}/Laid Script.bin",
+             "-o", f"{work}/laid.dsk")
+check(result.returncode == 0, f"laid-out disk written: {result.stderr}")
+subprocess.run([f"{hfsutils}/hmount", f"{work}/laid.dsk"], env=env, check=True, capture_output=True)
+root = run_env(f"{hfsutils}/hls", "-1F")
+check(sorted(root) == ["Extras:", "Files:", "Installer*", "Laid Script", "Read Me"], f"root of the laid-out disk: {root}")
+check(run_env(f"{hfsutils}/hls", "-1", ":Files") == ["Payload"], "the kit's file in its folder")
+readme = subprocess.run([f"{hfsutils}/hcopy", "-m", ":Read Me", "-"], env=env, capture_output=True).stdout
+text = "Café\rsecond line\r".encode("mac_roman")
+check(readme[65:73] == b"TEXTttxt" and readme[128:128 + len(text)] == text and readme[83:87] == struct.pack(">l", len(text)),
+      "the text document in MacRoman with CR line ends, for TeachText")
+subprocess.run([f"{hfsutils}/humount"], env=env, check=True)
+finder = finder_info(f"{work}/laid.dsk")
+placed = {p: finder[p][:2] for p in ("Installer", "Read Me", "Files", "Files:Payload")}
+check(placed == {"Installer": (0x2100, (14, 50)), "Read Me": (0x0100, (14, 310)),
+                 "Files": (0x0100, (86, 180)), "Files:Payload": (0x0100, (14, 50))},
+      f"icons in their rows, hasBeenInited set, and hasBundle for a file with a 'BNDL': {placed}")
+root, files = finder[":"][2], finder["Files"][2]
+check(root[3] - root[1] == 2 * 50 + 2 * 130 + 32 + 15 and root[2] - root[0] == 14 + 72 + 32 + 28 + 20 + 15,
+      f"the root window fits two rows of three icons: {root}")
+check(files[3] - files[1] == 2 * 50 + 32 + 15 and files[0] > root[0], f"the folder's window fits its one icon: {files}")
+views = {p: finder[p][3] for p in (":", "Files", "Extras")}
+check(views == {":": 0x0100, "Files": 0x0100, "Extras": 0x0100}, f"every folder opens by icon: {views}")
+
+for text, message in (("    - [Extras, Files, Nothing]\n", 'nothing at the root of the disk is named "Nothing"'),
+                      ("    - [Extras]\n", '"Files" lies at the root but has no place in a row')):
+    source = open(LAID, encoding="utf-8").read().replace("    - [Extras, Files]\n", text)
+    bad = kit(source, "bad-layout.yaml")
+    result = run(maker, bad, "--installer", f"{work}/Installer.bin", "--script", f"{work}/Laid Script.bin",
+                 "-o", f"{work}/x.dsk")
+    check(result.returncode == 3 and message in result.stderr, f"layout refused ({message}): {result.stderr.strip()}")
 
 macbinary("Payload", b"Payload, rebuilt\r", "TEXT", "tttt", "0200 8000")  # another creator than in the script
 result = run(maker, KIT, "--installer", f"{work}/Installer.bin", "--script", SCRIPT, "-o", f"{work}/x.dsk")
