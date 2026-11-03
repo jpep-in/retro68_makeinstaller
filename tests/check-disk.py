@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Checks the distribution disks that MakeInstaller writes: reads them back
 with hfsutils, independent of libhfs as MakeInstaller calls it, checks the
-layout that a kit's "disk" key sets, and checks that a stale script, a file
-too large for a fixed size, a file that is not the Installer, two files of
-one name and an incomplete layout are refused.
+layout that a kit's "disk" key sets and the folders it fills from disk
+images in each format, and checks that a stale script, a file too large for
+a fixed size, a file that is not the Installer, two files of one name, an
+incomplete layout, a file named after its volume and a file that is not an
+image are refused.
 
 Usage: python3 -I tests/check-disk.py INSTALLERSCRIPT MAKEINSTALLER REZ WORK_FOLDER
 hfsutils (hmount, hls, hcopy) is looked for beside REZ.
@@ -149,7 +151,9 @@ result = run(maker, KIT, "--installer", f"{work}/Installer.bin", "--script", SCR
              "--driver-from", f"{work}/template.hda")
 check(result.returncode == 0, f"partitioned disk written: {result.stderr}")
 hda = open(f"{work}/disk.hda", "rb").read()
-check(hda[:2] == b"ER" and hda[1024:] == open(f"{work}/disk.dsk", "rb").read(),
+# The two volumes differ only by their dates, written a second apart at times.
+check(hda[:2] == b"ER" and hda[1024 + 1024:1024 + 1026] == b"BD"
+      and len(hda) - 1024 == os.path.getsize(f"{work}/disk.dsk"),
       "map of the template, then the volume at its Apple_HFS partition")
 check(struct.unpack_from(">L", hda, 4)[0] == 2 + 1600
       and struct.unpack_from(">L", hda, 512 + 12)[0] == struct.unpack_from(">L", hda, 512 + 84)[0] == 1600,
@@ -196,9 +200,9 @@ packages:
   - name: Payload
     files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
 disk:
-  folder: Files
+  packages-folder: Files
   documents: [{ name: Read Me, source: Read Me.txt }]
-  folders: [Extras]
+  folders: [{ name: Extras }]
   icons:
     - [Installer, Laid Script, Read Me]
     - [Extras, Files]
@@ -238,6 +242,90 @@ for text, message in (("    - [Extras, Files, Nothing]\n", 'nothing at the root 
     result = run(maker, bad, "--installer", f"{work}/Installer.bin", "--script", f"{work}/Laid Script.bin",
                  "-o", f"{work}/x.dsk")
     check(result.returncode == 3 and message in result.stderr, f"layout refused ({message}): {result.stderr.strip()}")
+
+# A folder filled from a disk image: another installer's disk, written here
+# by MakeInstaller, whose script bears the volume's name, plus a Desktop file.
+OTHER = kit("""\
+name: Other Installer
+packages:
+  - name: Payload
+    files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
+disk:
+  packages-folder: Other Files
+  documents: [{ name: Read Me, source: Read Me.txt }]
+  icons: [[Installer, Other Installer, Read Me, Other Files]]
+""", "other.yaml")
+check(run(tool, OTHER, "-o", f"{work}/Other Installer.bin").returncode == 0, "script of the other installer written")
+result = run(maker, OTHER, "--installer", f"{work}/Installer.bin", "--script", f"{work}/Other Installer.bin",
+             "-o", f"{work}/other.dsk")
+check(result.returncode == 0, f"other installer's disk written: {result.stderr}")
+with open(f"{work}/Desktop", "wb") as f:
+    f.write(b"desktop")
+subprocess.run([f"{hfsutils}/hmount", f"{work}/other.dsk"], env=env, check=True, capture_output=True)
+subprocess.run([f"{hfsutils}/hcopy", "-r", f"{work}/Desktop", ":Desktop"], env=env, check=True)
+subprocess.run([f"{hfsutils}/humount"], env=env, check=True)
+
+# The same volume as Disk Copy 4.2, MacBinary and partitioned images.
+volume = open(f"{work}/other.dsk", "rb").read()
+header = bytearray(84)
+header[0] = 15
+header[1:16] = b"Other Installer"
+struct.pack_into(">LLLLBBH", header, 64, len(volume), 0, 0, 0, 3, 0x22, 0x0100)
+open(f"{work}/other.image", "wb").write(bytes(header) + volume)
+open(f"{work}/other.image.bin", "wb").write(mb.macbinary(bytes(header) + volume, b"", "other.image",
+                                                         b"dImgdCpy\0\0"))
+open(f"{work}/other.hda", "wb").write(bytes(template[:1024]) + volume)
+hda = bytearray(open(f"{work}/other.hda", "rb").read())
+struct.pack_into(">L", hda, 512 + 12, len(volume) // 512)
+open(f"{work}/other.hda", "wb").write(hda)
+
+FILLED_KIT = """\
+name: Test Kit
+packages:
+  - name: Payload
+    files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
+disk:
+  folders:
+    - name: Copy
+      source: SOURCE
+      rename: { Other Installer: Other Script }
+  icons: [[Installer, Filled Script, Payload], [Copy]]
+"""
+FILLED = kit(FILLED_KIT.replace("SOURCE", "other.dsk"), "filled.yaml")
+check(run(tool, FILLED, "-o", f"{work}/Filled Script.bin").returncode == 0, "script of the filled kit written")
+for source in ("other.dsk", "other.image", "other.image.bin", "other.hda"):
+    filled = kit(FILLED_KIT.replace("SOURCE", source), "filled.yaml")
+    result = run(maker, filled, "--installer", f"{work}/Installer.bin", "--script", f"{work}/Filled Script.bin",
+                 "-o", f"{work}/filled.dsk", "--sources", work, "--depfile", f"{work}/filled.d")
+    check(result.returncode == 0, f"folder filled from {source}: {result.stderr}")
+    finder = finder_info(f"{work}/filled.dsk")
+    inside = sorted(p for p in finder if p.startswith("Copy:"))
+    check(inside == ["Copy:Installer", "Copy:Other Installer", "Copy:Other Installer:Other Files",
+                     "Copy:Other Installer:Other Files:Payload", "Copy:Other Script", "Copy:Read Me"],
+          f"{source}: root files in the folder, renamed, Desktop file left out, folders under the volume's name: {inside}")
+    placed = {p: finder[p][1] for p in ("Copy:Installer", "Copy:Other Script", "Copy:Read Me", "Copy:Other Installer")}
+    check(placed == {"Copy:Installer": (14, 50), "Copy:Other Script": (14, 180), "Copy:Read Me": (14, 310),
+                     "Copy:Other Installer": (86, 50)},
+          f"{source}: Installer, script and Read Me first, the folder of the sources last: {placed}")
+    deep = finder["Copy:Other Installer:Other Files:Payload"]
+    check(deep[:2] == (0x0100, (14, 50)), f"{source}: a deeper file keeps its Finder information: {deep[:2]}")
+    copy = finder["Copy"][2]
+    check(copy[3] - copy[1] == 2 * 50 + 2 * 130 + 32 + 15 and copy[2] - copy[0] == 14 + 72 + 32 + 28 + 20 + 15
+          and copy[2] <= 338, f"{source}: the folder's window fits its two rows: {copy}")
+    check(all(finder[p][3] == 0x0100 for p in finder if finder[p][2] is not None), f"{source}: every folder opens by icon")
+depfile = open(f"{work}/filled.d", encoding="utf-8").read()
+check("other.hda" in depfile and "Installer.bin" in depfile and "Payload.bin" in depfile,
+      f"the depfile names the image, the Installer and the sources: {depfile}")
+
+dsk = FILLED_KIT.replace("SOURCE", "other.dsk")
+for source, message in ((dsk.replace("      rename: { Other Installer: Other Script }\n", ""), "bears the volume's name"),
+                        (dsk.replace("Other Installer: Other Script", "Other Installer: Other Script, Nobody: X"),
+                         "no file at the root"),
+                        (FILLED_KIT.replace("SOURCE", "Payload.bin"), "not an HFS disk image")):
+    bad = kit(source, "bad-filled.yaml")
+    result = run(maker, bad, "--installer", f"{work}/Installer.bin", "--script", f"{work}/Filled Script.bin",
+                 "-o", f"{work}/x.dsk", "--sources", work)
+    check(result.returncode == 3 and message in result.stderr, f"folder refused ({message}): {result.stderr.strip()}")
 
 macbinary("Payload", b"Payload, rebuilt\r", "TEXT", "tttt", "0200 8000")  # another creator than in the script
 result = run(maker, KIT, "--installer", f"{work}/Installer.bin", "--script", SCRIPT, "-o", f"{work}/x.dsk")

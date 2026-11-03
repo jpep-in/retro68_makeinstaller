@@ -2,8 +2,10 @@
 """Checks add_installer() on a copy of examples/hello, in a path with spaces,
 with Make and with Ninja when it is installed: a clean build, a second build
 that does nothing, and the outputs that a change of the application, of the
-kit or of a tool writes again. Also the configurations that are refused, and
-two kits built in parallel. A fake Installer stands for Apple's.
+kit or of a tool writes again. Also the configurations that are refused, two
+kits built in parallel, the disks that DISKS chooses, a project without the
+tools, and the module included from the build folder of the tools. A fake
+Installer stands for Apple's.
 
 Usage: python3 -I tests/check-cmake.py CMAKE TOOLCHAIN_FILE TOOLS REZ WORK_FOLDER
 TOOLS is the folder of InstallerScript and MakeInstaller.
@@ -118,6 +120,42 @@ check(result.returncode == 0, f"two kits configured: {result.stderr}")
 build(f"{work}/kits/build")
 check(all(os.path.exists(f"{work}/kits/build/{n}") for n in ("One Script.bin", "One.dsk", "Two Script.bin", "Two.dsk")),
       "two kits built in parallel")
+kits = open(f"{work}/kits/CMakeLists.txt").read()
+open(f"{work}/kits/CMakeLists.txt", "a").write("add_installer(Three KIT One.yaml DISKS hda)\n")
+result = configure(f"{work}/kits/hda", f"-DAPPLE_INSTALLER={installer}", source=f"{work}/kits")
+check(result.returncode != 0 and "DISKS hda needs MAKEINSTALLER_DRIVER_FROM" in result.stderr,
+      f"DISKS hda without a driver image refused: {result.stderr.strip()[-300:]}")
+shutil.rmtree(f"{work}/kits/hda")
+result = configure(f"{work}/kits/hda", f"-DAPPLE_INSTALLER={installer}",
+                   f"-DMAKEINSTALLER_DRIVER_FROM={work}/template.hda", source=f"{work}/kits")
+build(f"{work}/kits/hda")
+check(os.path.exists(f"{work}/kits/hda/Three.hda") and not os.path.exists(f"{work}/kits/hda/Three.dsk")
+      and os.path.exists(f"{work}/kits/hda/One.hda") and os.path.exists(f"{work}/kits/hda/One.dsk"),
+      "DISKS hda writes the .hda alone; without DISKS, both disks")
+check("One.yaml" in open(f"{work}/kits/hda/Three.hda.d").read(), "the depfile of a disk names the kit")
+
+# Without the tools: no installer target, unless the strict mode is on.
+os.makedirs(f"{work}/no tools")
+open(f"{work}/kits/CMakeLists.txt", "w").write(kits)
+result = run(cmake, "-S", f"{work}/kits", "-B", f"{work}/kits/without", f"-DMAKEINSTALLER_TOOLS={work}/no tools")
+check(result.returncode == 0 and "not found, no installer" in result.stdout, f"configured without the tools: {result.stderr}")
+build(f"{work}/kits/without")
+check(not os.path.exists(f"{work}/kits/without/One Script.bin"), "without the tools, nothing is written")
+result = run(cmake, "-S", f"{work}/kits", "-B", f"{work}/kits/strict", f"-DMAKEINSTALLER_TOOLS={work}/no tools",
+             "-DMAKEINSTALLER_STRICT=ON")
+check(result.returncode != 0 and "MakeInstaller not found" in result.stderr, "without the tools, the strict mode fails")
+
+# The module from the build folder of the tools, found through MAKEINSTALLER_TOOLS.
+check(os.path.exists(f"{tools}/add_installer.cmake"), "the build folder of the tools holds the module")
+open(f"{work}/kits/CMakeLists.txt", "w").write(kits.replace(f'list(APPEND CMAKE_MODULE_PATH "{tree}/cmake")\ninclude(add_installer)',
+                                                             'list(APPEND CMAKE_MODULE_PATH "${MAKEINSTALLER_TOOLS}")\n'
+                                                             'include(add_installer OPTIONAL)'))
+result = run(cmake, "-S", f"{work}/kits", "-B", f"{work}/kits/beside", f"-DMAKEINSTALLER_TOOLS={tools}",
+             f"-DAPPLE_INSTALLER={installer}")
+check(result.returncode == 0, f"module included from the tools' folder: {result.stderr}")
+build(f"{work}/kits/beside")
+check(os.path.exists(f"{work}/kits/beside/One.dsk"), "the module beside the tools writes the disk")
+open(f"{work}/kits/CMakeLists.txt", "w").write(kits)
 with open(f"{work}/kits/CMakeLists.txt", "a") as f:
     f.write("add_installer(Three KIT One.yaml SIZES 800K)\n")
 result = configure(f"{work}/kits/build", source=f"{work}/kits")

@@ -17,7 +17,7 @@ add_installer(MonKit KIT kit.yaml DEPENDS MonApplication_APPL)
 où `kit.yaml` décrit ce qu'on installe, avec la complétion de l'éditeur grâce au schéma du projet ([§ 7.1](#71-entrées)) :
 
 ```yaml
-# yaml-language-server: $schema=schema/macinstaller.schema.json
+# yaml-language-server: $schema=schema/v1/macinstaller.schema.json
 name: Mon Kit
 packages:
   - name: Mon Application
@@ -143,7 +143,7 @@ Le profil de compatibilité 3.4 ne peut donc pas tenir ce contrat en installatio
 | Format du profil principal | 4.x, `infa` format 1 avec `useVersProcToCompare`, frameworks 765/766 | pris ([note 08](notes/08-format-4-et-comparaison-par-version.md)) |
 | Moteur | Installer 4.0.3, fourni par l'utilisateur | pris : essayé sur Plus en System 6.0.7 et 6.0.8, sur SE/30 en System 6.0.8, 7.0.1 et 7.5.3, sur Quadra 800 (QEMU) en Mac OS 8.1 ([note 09](notes/09-paquets-dialogue-et-invc.md), [note 17](notes/17-dossiers-speciaux-et-system-7.md)) |
 | Dates des `infs` sources | date réelle du fichier, valeur HFS brute identique dans l'en-tête généré et sur le volume ; normalisation en secondes paires (recommandation historique pour certains serveurs, PT520) seulement en option, appliquée alors aux deux | pris |
-| Description d'un kit | YAML validé par un JSON Schema ([schema/macinstaller.schema.json](schema/macinstaller.schema.json)) : le même schéma donne la complétion dans l'éditeur et la validation dans InstallerScript ; le `.r` est produit par l'outil, plus écrit à la main | pris le 31 octobre 2026, après essai dans CLion |
+| Description d'un kit | YAML validé par un JSON Schema ([schema/v1/macinstaller.schema.json](schema/v1/macinstaller.schema.json)) : le même schéma donne la complétion dans l'éditeur et la validation dans InstallerScript ; le `.r` est produit par l'outil, plus écrit à la main | pris le 31 octobre 2026, après essai dans CLion |
 | Dépendances | toolchain Retro68 installée : `Rez`, `libhfs.a`, `hfs.h`, fichier de toolchain ; aucune modification de Retro68 ; yaml-cpp pour lire les kits et valijson pour les valider, par Homebrew ([note 12](notes/12-kit-yaml-et-schema.md)) | pris |
 | Langage | prototypes en Python jusqu'à A2 ; outils en C++17 et CMake ensuite | pris |
 | Images de l'écran d'accueil | fichiers PICT ; un PNG se convertit par ImageMagick, InstallerScript ne convertit pas d'image | pris le 1er novembre 2026 par l'utilisateur ([note 19](notes/19-ecran-d-accueil.md)) |
@@ -220,7 +220,7 @@ retro68_makeinstaller/
 
 ### 7.1 Entrées
 
-- Le kit, en YAML, validé contre [schema/macinstaller.schema.json](schema/macinstaller.schema.json) : nom, System minimal (vérifié sur le System de la cible, [note 21](notes/21-version-minimale-du-system.md)), paquets, fichiers avec leur source MacBinary et leur dossier, suppressions, ressources du System (type, ID, nom, source, place de la version, remplacement par nom). Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne. Un écran d'accueil facultatif, en fichiers PICT ([note 19](notes/19-ecran-d-accueil.md)) ; une fiche par paquet, texte, version, date, mémoire et icône ([note 20](notes/20-fiche-d-un-paquet.md)) ; des ensembles de paquets nommés, et celui que l'installation standard installe ([note 24](notes/24-ensembles-de-paquets.md)) ; des fichiers exigés sur la cible (`requires`) et des fichiers qui écartent un paquet (`unless-present`) ([note 25](notes/25-conditions-sur-la-cible.md)).
+- Le kit, en YAML, validé contre [schema/v1/macinstaller.schema.json](schema/v1/macinstaller.schema.json) : nom, System minimal (vérifié sur le System de la cible, [note 21](notes/21-version-minimale-du-system.md)), paquets, fichiers avec leur source MacBinary et leur dossier, suppressions, ressources du System (type, ID, nom, source, place de la version, remplacement par nom). Noms et textes en UTF-8, convertis en MacRoman ; une erreur donne le fichier, la ligne et la colonne. Un écran d'accueil facultatif, en fichiers PICT ([note 19](notes/19-ecran-d-accueil.md)) ; une fiche par paquet, texte, version, date, mémoire et icône ([note 20](notes/20-fiche-d-un-paquet.md)) ; des ensembles de paquets nommés, et celui que l'installation standard installe ([note 24](notes/24-ensembles-de-paquets.md)) ; des fichiers exigés sur la cible (`requires`) et des fichiers qui écartent un paquet (`unless-present`) ([note 25](notes/25-conditions-sur-la-cible.md)).
 - Les fichiers MacBinary qu'il désigne, lus par la couche commune (note 11). Une source relative est cherchée dans les dossiers que donne `--sources`, dans l'ordre, ou à côté du kit sans cette option ([note 15](notes/15-add-installer-et-exemple.md)).
 - Le `.r` n'est plus écrit à la main : InstallerScript le produit, lisible, pour qu'on puisse le relire ; il inclut `InstallerScriptTypes.r` et commence par les constantes des sources. Le profil de compatibilité 3.4 n'est pas exposé par le kit pour l'instant.
 
@@ -384,11 +384,13 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 - [x] Volume et image partitionnée ; tailles fixes et automatiques ; relecture et publication atomique ; concordance du script et des sources ([note 14](notes/14-disque-de-distribution.md))
 - [x] Disque rangé : dossier des sources, documents, dossiers vides, rangées d'icônes, fenêtres ouvertes par icône, `hasBundle` des fichiers placés ([note 26](notes/26-disque-range-et-messages.md))
+- [x] Dossier rempli depuis une image disque (brute, Disk Copy 4.2, partitionnée ou en MacBinary), renommage, disposition du premier niveau, fichier de dépendances ([note 27](notes/27-dossier-rempli-depuis-une-image.md))
 - Sortie : le volume de A1-4x reproduit par l'outil et installé sous Snow. Atteinte le 31 octobre 2026 avec les cas du contrat A0 : disque écrit par MakeInstaller, Installer lancé depuis le vrai Finder (note 14).
 
 ### A6 · CMake et exemple
 
 - [x] `add_installer()`, mode strict, exemple avec une application propre ([note 15](notes/15-add-installer-et-exemple.md))
+- [x] Outils facultatifs, choix des disques (`DISKS`), module copié à côté des outils, disques réécrits d'après leur fichier de dépendances ; installeur de Mamba construit par CMake ([note 27](notes/27-dossier-rempli-depuis-une-image.md))
 - Sortie : construction propre puis incrémentale correcte, sans corpus d'Apple. Atteinte le 1er novembre 2026 : script construit et reconstruit sans fichier d'Apple, disques avec un faux Installer, sous Make et Ninja ; avec l'Installer du corpus, l'exemple s'installe et se lance sous Snow (note 15).
 
 ### A7 · Ressources du System et kit Mamba
@@ -404,7 +406,8 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 - [ ] Licence, notices, revue des archives (aucun fichier d'Apple), documentation.
 - [ ] Installation des outils et de `add_installer.cmake` dans la toolchain Retro68, pour qu'un projet n'ait plus à donner `CMAKE_MODULE_PATH` ni `MAKEINSTALLER_TOOLS`.
-- [ ] Schéma des kits versionné : version dans son `$id`, schéma installé avec les outils pour que l'éditeur et InstallerScript valident pareil ; version mineure pour une clé facultative ajoutée, majeure pour un motif resserré, une clé retirée, renommée ou rendue obligatoire ; pas de clé de version dans le kit tant qu'InstallerScript ne lit qu'un format.
+- [x] Schéma des kits versionné : `schema/v1/`, version dans son `$id` et son `$comment`, affichée par InstallerScript ; version mineure pour une clé facultative ajoutée, majeure pour un motif resserré, une clé retirée, renommée ou rendue obligatoire ; pas de clé de version dans le kit tant qu'InstallerScript ne lit qu'un format ([note 27](notes/27-dossier-rempli-depuis-une-image.md)).
+- [ ] Schéma installé avec les outils, pour que l'éditeur et InstallerScript valident pareil hors connexion : avec l'installation des outils dans la toolchain.
 - [ ] Contributions C1 et C2 à Retro68 ; discussion avec le mainteneur sur une intégration.
 - Sortie : dépôt public avec exemple propre, preuves reproductibles, limites affichées.
 
@@ -482,3 +485,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 2 novembre 2026 | Conditions sur la cible (note 25) : `requires` et `unless-present`, règle 4 assouplie ; P3 : AppleTalk laissé aux Network Software Installer d'Apple. |
 | 3 novembre 2026 | Disque rangé, messages groupés, version et icône de la fiche (note 26), à la demande de l'utilisateur pour le kit de Mamba ; guide du développeur dans le README. |
 | 3 novembre 2026 | Revue de publication : profil P3 décrit sans le nommer d'après Mamba, exemple du § 7.2 neutre. |
+| 4 novembre 2026 | Dossier rempli depuis une image, `add_installer()` facultatif, schéma en version 1 (note 27) ; installeur de Mamba construit par CMake. |

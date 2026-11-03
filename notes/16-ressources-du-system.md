@@ -38,7 +38,7 @@ L'utilisateur a demandé de garder les ressources possédées dans le profil, bi
 
 ## Kit
 
-Une clé `resources` par paquet ([schéma](../schema/macinstaller.schema.json)) :
+Une clé `resources` par paquet ([schéma](../schema/v1/macinstaller.schema.json)) :
 
 ```yaml
 packages:
@@ -230,3 +230,4 @@ Révisé : ces essais arrêtaient l'émulateur sans démonter le disque. Rejoué
 | --- | --- |
 | 1er novembre 2026 | Rédaction. |
 | 1er novembre 2026 | « Installer Temp » et « Installer Cleanup » restaient par un défaut du banc, qui ne démontait pas le disque : correction et renvoi vers la note 17. |
+| 4 novembre 2026 | Schéma déplacé dans `schema/v1/`, à sa version 1.0. |

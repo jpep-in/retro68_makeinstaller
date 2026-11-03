@@ -39,6 +39,9 @@ std::vector<SourceFile> readSources(const Kit& kit, const std::vector<std::strin
 // "Kit:file", or "Kit:folder:file".
 std::string diskPath(const Kit& kit, const SourceFile& source);
 
+// Writes at PATH a Make rule, the format of depfiles: TARGET depends on INPUTS.
+void writeDepfile(const std::string& path, const std::string& target, const std::vector<std::string>& inputs);
+
 // HFS ignores case in names; ASCII is enough to catch the usual mistakes.
 std::string folded(std::string name);
 

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -96,11 +97,20 @@ struct KitDocument {
     Place place;
 };
 
+// A folder at the root of the distribution disk: empty, or filled with the
+// volume of a disk image.
+struct KitDiskFolder {
+    std::string name;                          // MacRoman
+    std::string source;                        // the image, empty for an empty folder; looked for as a file's source
+    std::map<std::string, std::string> rename; // MacRoman: name at the root of the volume, name in the folder
+    Place place;
+};
+
 // The layout of the distribution disk; every field empty without its key.
 struct KitDisk {
-    std::string folder;                           // holds the kit's files; empty for the root
+    std::string packagesFolder;                   // holds the files of the packages; empty for the root
     std::vector<KitDocument> documents;           // at the root
-    std::vector<std::string> folders;             // empty folders at the root
+    std::vector<KitDiskFolder> folders;           // at the root
     std::vector<std::vector<std::string>> icons;  // rows of names in the disk's window
     Place place;
 };
@@ -118,7 +128,10 @@ struct Kit {
     KitDisk disk;
 };
 
-// Reads a kit and validates it against schema/macinstaller.schema.json,
+// The version of the kit schema built into the tools, such as "1.0".
+extern const char* const kKitSchemaVersion;
+
+// Reads a kit and validates it against schema/v1/macinstaller.schema.json,
 // built into the tool. Throws Error with one line per problem, each
 // starting with file:line:column.
 Kit loadKit(const std::string& path);

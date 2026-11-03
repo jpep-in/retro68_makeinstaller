@@ -20,7 +20,7 @@ Constaté dans les plugins intégrés à CLion 2025.3.1 : les plugins YAML et TO
 
 ## Le schéma et l'exemple
 
-- [schema/macinstaller.schema.json](../schema/macinstaller.schema.json) (JSON Schema draft-07) : nom du kit, System minimal, paquets ; pour chaque paquet, description, redémarrage, fichiers à copier (nom Macintosh, source MacBinary, dossier, sous-dossiers) et fichiers à supprimer. Le dossier se choisit dans une liste fermée (`extensions`, `control-panels`, `application`…). Chaque champ porte une description, affichée comme aide par l'éditeur. Les versions sont des chaînes : un `7.0` sans guillemets est signalé.
+- [schema/v1/macinstaller.schema.json](../schema/v1/macinstaller.schema.json) (JSON Schema draft-07) : nom du kit, System minimal, paquets ; pour chaque paquet, description, redémarrage, fichiers à copier (nom Macintosh, source MacBinary, dossier, sous-dossiers) et fichiers à supprimer. Le dossier se choisit dans une liste fermée (`extensions`, `control-panels`, `application`…). Chaque champ porte une description, affichée comme aide par l'éditeur. Les versions sont des chaînes : un `7.0` sans guillemets est signalé.
 - [examples/sample/kit.yaml](../examples/sample/kit.yaml) : un kit d'exemple.
 
 ## Lecture et validation
@@ -71,3 +71,4 @@ Ces cas sont vérifiés par le test unitaire, avec la ligne et la colonne attend
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
 | 31 octobre 2026 | Renvoi vers la note 13 : InstallerScript écrit maintenant le script et demande `-o`. |
+| 4 novembre 2026 | Schéma déplacé dans `schema/v1/`, à sa version 1.0. |

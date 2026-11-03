@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../schema/macinstaller.schema.json
+# yaml-language-server: $schema=../../schema/v1/macinstaller.schema.json
 # Sample kit: the editor completes and checks it, InstallerScript validates it.
 name: My Kit
 min-system: "6.0.7"
@@ -8,14 +8,22 @@ splash:                         # optional: shown when the Installer opens
 
 easy-install: Everything       # optional: Easy Install installs this bundle only
 
+requires:                       # optional: files the target must hold before any installation
+  - name: AppleTalk
+    folder: system-folder
+    version: "58.0"
+    before-system: "7.0"        # only on a System earlier than 7.0
+    message: "The selected disk named '^0' has no AppleTalk 58. Please install it, then open this Installer again."
+
 packages:
   - name: My Application
     description: An application built with Retro68.
+    unless-present:               # optional: left out when the target holds this file
+      - { name: My Application Pro, folder: target-disk, label: My Application Pro }
     files:
       - name: My Application
         source: MyApplication.bin
         folder: application
-
   - name: My Extension
     description: An extension, loaded at startup.
     about:                          # the info window of Custom Install
@@ -50,3 +58,16 @@ bundles:                        # optional: listed first in Custom Install
     packages: [My Application, My Extension, My Driver]
   - name: My Extension alone
     packages: [My Extension]
+
+disk:                           # optional: the layout of the distribution disk
+  packages-folder: Installer Files   # where the files of the packages wait for the Installer
+  documents:
+    - { name: Read Me, source: Read Me.txt }
+  folders:
+    - name: Extras                   # an empty folder
+    - name: Other Installer          # filled from another installer's disk image
+      source: Other Installer.img
+      rename: { Other Installer: Other Installer Script }  # its script bears the volume's name
+  icons:
+    - [Installer, My Kit Script, Read Me]
+    - [Other Installer, Extras, Installer Files]

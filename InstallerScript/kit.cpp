@@ -17,7 +17,7 @@
 
 namespace makeinstaller {
 
-extern const char* const kKitSchema; // schema/macinstaller.schema.json, built in by CMake
+extern const char* const kKitSchema; // schema/v1/macinstaller.schema.json, built in by CMake
 
 std::string where(const Place& p)
 {
@@ -269,11 +269,15 @@ Kit loadKit(const std::string& path)
     }
     if (const YAML::Node disk = doc["disk"]) {
         kit.disk.place = placeOf(path, disk);
-        kit.disk.folder = optional(path, disk["folder"]);
+        kit.disk.packagesFolder = optional(path, disk["packages-folder"]);
         for (const YAML::Node& d : disk["documents"])
             kit.disk.documents.push_back({macRoman(path, d["name"]), d["source"].as<std::string>(), placeOf(path, d)});
-        for (const YAML::Node& f : disk["folders"])
-            kit.disk.folders.push_back(macRoman(path, f));
+        for (const YAML::Node& f : disk["folders"]) {
+            KitDiskFolder folder{macRoman(path, f["name"]), f["source"] ? f["source"].as<std::string>() : "", {}, placeOf(path, f)};
+            for (const auto& entry : f["rename"])
+                folder.rename[macRoman(path, entry.first)] = macRoman(path, entry.second);
+            kit.disk.folders.push_back(folder);
+        }
         for (const YAML::Node& row : disk["icons"]) {
             kit.disk.icons.emplace_back();
             for (const YAML::Node& name : row)

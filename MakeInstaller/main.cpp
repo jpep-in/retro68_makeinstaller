@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MakeInstaller KIT.yaml --installer INSTALLER.bin --script SCRIPT.bin -o DISK.dsk [--size SIZE] [--sources FOLDER]...
+//               [--depfile FILE]
 // MakeInstaller ... -o DISK.hda --driver-from TEMPLATE.hda
 // Builds the distribution disk of a kit: an HFS volume named after the
 // kit, holding at its root Apple's Installer, the script that
 // InstallerScript wrote for the kit, and the kit's source files, looked for
 // as InstallerScript does (--sources FOLDER, or beside the kit). The kit's
-// "disk" key may put the source files in a folder, add documents and empty
-// folders at the root, and set out the icons in rows. A .hda
+// "disk" key may put the source files in a folder, add documents and
+// folders at the root, empty or filled from a disk image, and set out the
+// icons in rows. --depfile writes the files the disk was made from. A .hda
 // output wraps the volume in a partition map whose driver comes from
 // TEMPLATE, a partitioned image of the user's. SIZE is 800K, 1440K, or any
 // size in K or M; without it the volume is the smallest that holds the
@@ -30,6 +32,8 @@
 #include <map>
 #include <set>
 #include <sys/stat.h>
+#include <tuple>
+#include <unistd.h>
 
 using namespace makeinstaller;
 
@@ -52,8 +56,15 @@ constexpr std::uint16_t kHasBundle = 0x2000;
 // window's coordinates, wide enough for a 31-character name under each.
 constexpr int kColumnWidth = 130, kRowHeight = 72, kFirstH = 50, kFirstV = 14, kPerRow = 3;
 // The root window's top left corner on the screen, below the menu bar and
-// the window's title bar; each folder's window opens a little lower right.
-constexpr int kWindowTop = 62, kWindowLeft = 24, kWindowStep = 24;
+// the window's title bar; each folder's window opens a little lower right,
+// raised if need be to end within the 342 lines of a Macintosh Plus screen.
+constexpr int kWindowTop = 62, kWindowLeft = 24, kWindowStep = 24, kHighestTop = 40, kLowestBottom = 338;
+// A Disk Copy 4.2 image: an 84-byte header, whose word at byte 82 is $0100,
+// then the data and tag bytes, whose sizes it gives at bytes 64 and 68.
+constexpr std::size_t kDiskCopyHeader = 84;
+constexpr std::uint16_t kDiskCopyPrivate = 0x0100;
+constexpr std::uint32_t kBbkr = 0x62626B72; // 'bbkr', an Installer 3.x script
+const std::set<std::string> kDesktopFiles = {"Desktop", "Desktop DB", "Desktop DF"};
 
 // The script mismatches the kit: exit code 2.
 struct Mismatch : Error {
@@ -112,15 +123,16 @@ void checkScriptMatches(const Kit& kit, const std::vector<SourceFile>& sources, 
                        + "\", which the kit does not hold: write it again with InstallerScript");
 }
 
-// A file of the disk, at the root or in the kit's folder.
+// A file of the disk, at the root or in a folder.
 struct DiskFile {
     MacFile file;
-    std::string folder; // empty for the root
+    std::string folder;  // path from the root, such as "Folder:Subfolder"; empty for the root
+    bool copied = false; // from a disk image, with the Finder information it had there
 };
 
-// A folder at the root, with its icon and its window when the layout sets them.
+// A folder of the disk, with its icon and its window when the layout sets them.
 struct DiskFolder {
-    std::string name;
+    std::string path; // from the root
     std::int16_t v = 0, h = 0;
     bool placed = false;
     FinderWindow window;
@@ -129,15 +141,33 @@ struct DiskFolder {
 // What MakeInstaller writes on the disk and then reads back.
 struct DiskContents {
     std::vector<DiskFile> files;
-    std::vector<DiskFolder> folders;
-    bool placed = false; // the root window is set
+    std::vector<DiskFolder> folders; // each after its parent
+    bool placed = false;             // the root window is set
     FinderWindow rootWindow;
+    std::vector<std::string> inputs; // host files the disk is made from, besides the kit's sources
 };
 
+std::uint16_t get16(const std::vector<std::uint8_t>& b, std::size_t at)
+{
+    return static_cast<std::uint16_t>(b[at] << 8 | b[at + 1]);
+}
+
+std::uint32_t get32(const std::vector<std::uint8_t>& b, std::size_t at)
+{
+    return std::uint32_t(get16(b, at)) << 16 | get16(b, at + 2);
+}
+
+void put32(std::vector<std::uint8_t>& b, std::size_t at, std::uint32_t value)
+{
+    for (int k = 0; k < 4; ++k)
+        b[at + k] = static_cast<std::uint8_t>(value >> (24 - 8 * k));
+}
+
 // A UTF-8 .txt document becomes a TeachText document; any other is MacBinary.
-MacFile readDocument(const KitDocument& d, const std::vector<std::string>& folders)
+MacFile readDocument(const KitDocument& d, const std::vector<std::string>& folders, std::vector<std::string>& inputs)
 {
     const std::string path = sourcePath(d.source, d.place, folders);
+    inputs.push_back(path);
     MacFile file;
     if (std::filesystem::path(path).extension() == ".txt") {
         const std::vector<std::uint8_t> bytes = readFileBytes(path);
@@ -168,7 +198,8 @@ FinderWindow gridWindow(int rows, int columns, int step)
 {
     const int width = 2 * kFirstH + (columns - 1) * kColumnWidth + 32 + 15;
     const int height = kFirstV + (rows - 1) * kRowHeight + 32 + 28 + 20 + 15;
-    const int top = kWindowTop + step * kWindowStep, left = kWindowLeft + step * kWindowStep;
+    const int top = std::max(kHighestTop, std::min(kWindowTop + step * kWindowStep, kLowestBottom - height));
+    const int left = kWindowLeft + step * kWindowStep;
     return {static_cast<std::int16_t>(top), static_cast<std::int16_t>(left), static_cast<std::int16_t>(top + height),
             static_cast<std::int16_t>(left + width)};
 }
@@ -188,6 +219,127 @@ void place(MacFile& f, int row, int column)
     f.locationH = static_cast<std::int16_t>(kFirstH + column * kColumnWidth);
 }
 
+// Writes at TEMPORARY the volume of the disk image at PATH, whatever its
+// format, for libhfs, and returns the partition that holds it: 0 for a
+// raw volume, 1 for the first HFS partition of a partitioned image. A
+// MacBinary file gives its data fork; a Disk Copy 4.2 image, its data bytes.
+int writeImageVolume(const std::string& path, const std::string& shown, const std::string& temporary)
+{
+    std::vector<std::uint8_t> bytes = readFileBytes(path);
+    try {
+        bytes = readMacBinary(bytes).data;
+    } catch (const Error&) {
+        // not MacBinary: the image itself
+    }
+    if (bytes.size() >= kDiskCopyHeader && get16(bytes, 82) == kDiskCopyPrivate
+        && kDiskCopyHeader + std::uint64_t(get32(bytes, 64)) + get32(bytes, 68) == bytes.size())
+        bytes = std::vector<std::uint8_t>(bytes.begin() + kDiskCopyHeader, bytes.begin() + kDiskCopyHeader + get32(bytes, 64));
+    int partition = 0;
+    if (bytes.size() >= 2 && bytes[0] == 'E' && bytes[1] == 'R')
+        partition = 1;
+    else if (bytes.size() < 1026 || bytes[1024] != 'B' || bytes[1025] != 'D')
+        throw Error(shown + ": not an HFS disk image (raw, Disk Copy 4.2, partitioned, or one of these in MacBinary);"
+                            " an archive must be expanded first");
+    writeFileBytes(temporary, bytes);
+    return partition;
+}
+
+// The files and folders in FROM on VOLUME, added to DISK in TO with the
+// Finder information they have there.
+void copyTree(HfsVolume& volume, const std::string& from, const std::string& to, DiskContents& disk)
+{
+    for (const FolderEntry& e : volume.list(from)) {
+        const std::string source = from.empty() ? e.name : from + ":" + e.name;
+        if (!e.folder) {
+            disk.files.push_back({volume.readFile(e.name, from), to, true});
+            continue;
+        }
+        const FolderInfo info = volume.folderInfo(source);
+        DiskFolder folder;
+        folder.path = to + ":" + e.name;
+        folder.v = info.v;
+        folder.h = info.h;
+        folder.placed = info.window.bottom > info.window.top;
+        folder.window = info.window;
+        disk.folders.push_back(folder);
+        copyTree(volume, source, folder.path, disk);
+    }
+}
+
+// A folder of the kit filled from its image. The files at the root of the
+// volume go into the folder, renamed as the kit says, the Finder's Desktop
+// files left out; its folders go into a subfolder named after the volume,
+// in which an installer's script, copied with them, finds its sources.
+void fillFolder(const KitDiskFolder& folder, const std::vector<std::string>& sources, DiskContents& disk)
+{
+    const std::string path = sourcePath(folder.source, folder.place, sources);
+    disk.inputs.push_back(path);
+    const std::string shown = where(folder.place) + folder.source;
+    const std::filesystem::path temporary =
+        std::filesystem::temp_directory_path() / ("MakeInstaller-" + std::to_string(::getpid()) + ".img");
+    struct Remove {
+        std::filesystem::path path;
+        ~Remove()
+        {
+            std::error_code ignored;
+            std::filesystem::remove(path, ignored);
+        }
+    } remove{temporary};
+    HfsVolume volume(temporary.string(), false, writeImageVolume(path, shown, temporary.string()));
+    const std::string volumeName = volume.name(), inner = folder.name + ":" + volumeName;
+    std::set<std::string> renamed;
+    bool innerMade = false;
+    for (const FolderEntry& e : volume.list()) {
+        if (!e.folder) {
+            if (kDesktopFiles.count(e.name))
+                continue;
+            MacFile file = volume.readFile(e.name);
+            auto to = folder.rename.find(e.name);
+            if (to != folder.rename.end()) {
+                file.name = to->second;
+                renamed.insert(e.name);
+            } else if (folded(e.name) == folded(volumeName)) {
+                throw Error(shown + ": \"" + macRomanToUtf8(e.name) + "\" bears the volume's name, which the folder of"
+                            " its sources takes: give it another name with rename");
+            }
+            disk.files.push_back({file, folder.name, true});
+            continue;
+        }
+        if (!innerMade) { // placed by the layout, opening as the volume's root did
+            DiskFolder f;
+            f.path = inner;
+            f.window = volume.folderInfo("").window;
+            disk.folders.push_back(f);
+            innerMade = true;
+        }
+        DiskFolder sub;
+        const FolderInfo info = volume.folderInfo(e.name);
+        sub.path = inner + ":" + e.name;
+        sub.v = info.v;
+        sub.h = info.h;
+        sub.placed = info.window.bottom > info.window.top;
+        sub.window = info.window;
+        disk.folders.push_back(sub);
+        copyTree(volume, e.name, sub.path, disk);
+    }
+    for (const auto& [from, to] : folder.rename)
+        if (!renamed.count(from))
+            throw Error(where(folder.place) + "rename: no file at the root of " + folder.source + " is named \""
+                        + macRomanToUtf8(from) + "\"");
+    volume.close();
+}
+
+std::string parentOf(const std::string& path)
+{
+    const std::size_t colon = path.rfind(':');
+    return colon == std::string::npos ? "" : path.substr(0, colon);
+}
+
+std::string lastName(const std::string& path)
+{
+    return path.substr(path.rfind(':') + 1);
+}
+
 // The files and folders of the disk, laid out as the kit's "disk" key says.
 DiskContents diskContents(const Kit& kit, const MacFile& installer, const MacFile& script,
                           const std::vector<SourceFile>& sources, const std::vector<std::string>& folders)
@@ -195,27 +347,31 @@ DiskContents diskContents(const Kit& kit, const MacFile& installer, const MacFil
     DiskContents disk;
     disk.files = {{installer, ""}, {script, ""}};
     for (const KitDocument& d : kit.disk.documents)
-        disk.files.push_back({readDocument(d, folders), ""});
+        disk.files.push_back({readDocument(d, folders, disk.inputs), ""});
     for (const SourceFile& s : sources) {
-        disk.files.push_back({s.file, kit.disk.folder});
+        disk.files.push_back({s.file, kit.disk.packagesFolder});
         disk.files.back().file.name = s.diskName;
     }
-    if (!kit.disk.folder.empty())
-        disk.folders.emplace_back().name = kit.disk.folder;
-    for (const std::string& f : kit.disk.folders)
-        disk.folders.emplace_back().name = f;
+    if (!kit.disk.packagesFolder.empty())
+        disk.folders.emplace_back().path = kit.disk.packagesFolder;
+    for (const KitDiskFolder& f : kit.disk.folders) {
+        disk.folders.emplace_back().path = f.name;
+        if (!f.source.empty())
+            fillFolder(f, folders, disk);
+    }
 
-    // Names at the root, and in the folder, are told apart without case.
+    // Names in each folder are told apart without case. A copied file
+    // keeps the place it had; the others are left for the Finder to place.
     std::map<std::string, std::map<std::string, std::string>> names; // folder, folded name, name
     for (DiskFile& f : disk.files) {
-        f.file.finderFlags &= ~(kHasBeenInited | kIsOnDesk);
+        f.file.finderFlags &= f.copied ? ~kIsOnDesk : ~(kHasBeenInited | kIsOnDesk);
         if (!names[f.folder].emplace(folded(f.file.name), f.file.name).second)
             throw Error("two files would be named \"" + macRomanToUtf8(f.file.name) + "\" on the disk: the Installer,"
                         " the script, the documents and the kit's files need different names");
     }
     for (const DiskFolder& f : disk.folders)
-        if (!names[""].emplace(folded(f.name), f.name).second)
-            throw Error("\"" + macRomanToUtf8(f.name) + "\" would name both a folder and another file or folder at the root");
+        if (!names[parentOf(f.path)].emplace(folded(lastName(f.path)), lastName(f.path)).second)
+            throw Error("\"" + macRomanToUtf8(f.path) + "\" would name both a folder and another file or folder");
     if (kit.disk.icons.empty())
         return disk;
 
@@ -235,7 +391,7 @@ DiskContents diskContents(const Kit& kit, const MacFile& installer, const MacFil
                     found = true;
                 }
             for (DiskFolder& f : disk.folders)
-                if (folded(f.name) == folded(name)) {
+                if (f.path.find(':') == std::string::npos && folded(f.path) == folded(name)) {
                     f.v = static_cast<std::int16_t>(kFirstV + row * kRowHeight);
                     f.h = static_cast<std::int16_t>(kFirstH + column * kColumnWidth);
                     f.placed = found = true;
@@ -252,24 +408,69 @@ DiskContents diskContents(const Kit& kit, const MacFile& installer, const MacFil
     disk.placed = true;
     disk.rootWindow = gridWindow(static_cast<int>(kit.disk.icons.size()), columns, 0);
 
-    // The kit's files in rows of three in their folder, in name order; the
-    // other folders open in a window of the root's size.
+    // The kit's files in rows of three in their folder, in name order.
     std::vector<MacFile*> inFolder;
     for (DiskFile& f : disk.files)
-        if (!f.folder.empty())
+        if (!f.folder.empty() && !f.copied)
             inFolder.push_back(&f.file);
     std::sort(inFolder.begin(), inFolder.end(),
               [](const MacFile* a, const MacFile* b) { return folded(a->name) < folded(b->name); });
     for (std::size_t k = 0; k < inFolder.size(); ++k)
         place(*inFolder[k], static_cast<int>(k / kPerRow), static_cast<int>(k % kPerRow));
+
+    // The first level of a folder filled from an image, in rows of three:
+    // the Installer, the script and the Read Me first, then the other files
+    // in name order, the folder of the sources last.
+    std::map<std::string, std::size_t> filled; // folder, count of its first-level items
+    for (const KitDiskFolder& kf : kit.disk.folders) {
+        if (kf.source.empty())
+            continue;
+        struct Item {
+            MacFile* file;
+            DiskFolder* folder;
+        };
+        std::vector<Item> items;
+        for (DiskFile& f : disk.files)
+            if (f.folder == kf.name)
+                items.push_back({&f.file, nullptr});
+        for (DiskFolder& f : disk.folders)
+            if (parentOf(f.path) == kf.name)
+                items.push_back({nullptr, &f});
+        auto rank = [](const Item& i) {
+            const std::string name = i.file ? i.file->name : lastName(i.folder->path);
+            const bool script = i.file && (i.file->type == kKajr || i.file->type == kBbkr);
+            return std::make_tuple(i.folder != nullptr, name != "Installer", !script, name != "Read Me", folded(name));
+        };
+        std::sort(items.begin(), items.end(), [&](const Item& a, const Item& b) { return rank(a) < rank(b); });
+        for (std::size_t k = 0; k < items.size(); ++k) {
+            const int row = static_cast<int>(k / kPerRow), column = static_cast<int>(k % kPerRow);
+            if (items[k].file) {
+                place(*items[k].file, row, column);
+                continue;
+            }
+            DiskFolder& f = *items[k].folder;
+            f.v = static_cast<std::int16_t>(kFirstV + row * kRowHeight);
+            f.h = static_cast<std::int16_t>(kFirstH + column * kColumnWidth);
+            f.placed = true;
+        }
+        filled[kf.name] = items.size();
+    }
+
+    // Each folder at the root opens in a window sized to what it shows; an
+    // empty one, in a window of the root's size. The subfolder of a filled
+    // folder opens as the volume's root did, or by the grid.
     int step = 1;
     for (DiskFolder& f : disk.folders) {
-        if (f.name == kit.disk.folder && !inFolder.empty()) {
-            const int count = static_cast<int>(inFolder.size());
-            f.window = gridWindow((count + kPerRow - 1) / kPerRow, std::min(count, kPerRow), step++);
-        } else {
-            f.window = gridWindow(static_cast<int>(kit.disk.icons.size()), columns, step++);
+        const int count = f.path == kit.disk.packagesFolder ? static_cast<int>(inFolder.size())
+                          : filled.count(f.path)          ? static_cast<int>(filled[f.path])
+                                                          : 0;
+        if (f.path.find(':') != std::string::npos) {
+            if (f.placed && f.window.bottom <= f.window.top)
+                f.window = gridWindow(static_cast<int>(kit.disk.icons.size()), columns, step++);
+            continue;
         }
+        f.window = count ? gridWindow((count + kPerRow - 1) / kPerRow, std::min(count, kPerRow), step++)
+                         : gridWindow(static_cast<int>(kit.disk.icons.size()), columns, step++);
     }
     return disk;
 }
@@ -279,7 +480,7 @@ void writeVolume(const std::string& image, std::uint64_t size, const std::string
     HfsVolume::format(image, size, name);
     HfsVolume volume(image, true);
     for (const DiskFolder& f : disk.folders)
-        volume.makeFolder(f.name, f.v, f.h, f.placed ? &f.window : nullptr);
+        volume.makeFolder(f.path, f.v, f.h, f.placed ? &f.window : nullptr);
     for (const DiskFile& f : disk.files)
         volume.writeFile(f.file, f.folder);
     if (disk.placed)
@@ -296,17 +497,6 @@ void verifyVolume(const std::string& image, int partition, const DiskContents& d
         if (!(volume.readFile(f.file.name, f.folder) == f.file))
             throw Error(image + ": \"" + macRomanToUtf8(f.file.name) + "\" reads back different from what was written");
     volume.close();
-}
-
-std::uint32_t get32(const std::vector<std::uint8_t>& b, std::size_t at)
-{
-    return std::uint32_t(b[at]) << 24 | std::uint32_t(b[at + 1]) << 16 | std::uint32_t(b[at + 2]) << 8 | b[at + 3];
-}
-
-void put32(std::vector<std::uint8_t>& b, std::size_t at, std::uint32_t value)
-{
-    for (int k = 0; k < 4; ++k)
-        b[at + k] = static_cast<std::uint8_t>(value >> (24 - 8 * k));
 }
 
 // The Driver Descriptor Map, the partition map and the driver partition of
@@ -343,7 +533,7 @@ std::vector<std::uint8_t> partitioned(const std::string& templatePath, const std
 int usage()
 {
     std::cerr << "usage: MakeInstaller KIT.yaml --installer INSTALLER.bin --script SCRIPT.bin -o DISK.dsk [--size SIZE]\n"
-                 "                     [--sources FOLDER]...\n"
+                 "                     [--sources FOLDER]... [--depfile FILE]\n"
                  "       MakeInstaller ... -o DISK.hda --driver-from TEMPLATE.hda\n";
     return 3;
 }
@@ -357,7 +547,8 @@ int main(int argc, char** argv)
     std::vector<std::string> folders;
     for (int k = 1; k < argc; ++k) {
         const std::string arg = argv[k];
-        if ((arg == "--installer" || arg == "--script" || arg == "-o" || arg == "--size" || arg == "--driver-from")
+        if ((arg == "--installer" || arg == "--script" || arg == "-o" || arg == "--size" || arg == "--driver-from"
+             || arg == "--depfile")
             && k + 1 < argc)
             options[arg] = argv[++k];
         else if (arg == "--sources" && k + 1 < argc)
@@ -420,6 +611,15 @@ int main(int argc, char** argv)
             std::filesystem::remove(volumeImage);
         }
         std::filesystem::rename(partial, output);
+        if (!options["--depfile"].empty()) {
+            std::vector<std::string> inputs = {kitPath, options["--installer"], options["--script"]};
+            if (hda)
+                inputs.push_back(options["--driver-from"]);
+            for (const SourceFile& s : sources)
+                inputs.push_back(s.path);
+            inputs.insert(inputs.end(), disk.inputs.begin(), disk.inputs.end());
+            writeDepfile(options["--depfile"], output, inputs);
+        }
         std::cout << output << ": \"" << macRomanToUtf8(kit.name) << "\", " << disk.files.size() << " files, "
                   << size / 1024 << "K volume\n";
         return 0;

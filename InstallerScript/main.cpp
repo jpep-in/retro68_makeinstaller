@@ -56,33 +56,11 @@ bool passes(const std::string& path, const CheckResult& result)
     return result.errors.empty();
 }
 
-// A Make rule, the format of depfiles: TARGET depends on INPUTS.
-// shortcut: only spaces and '#' are escaped; escape '$' and '\' as well
-// when a path needs them.
-void writeDepfile(const std::string& path, const std::string& target, const std::vector<std::string>& inputs)
-{
-    auto escaped = [](const std::string& name) {
-        std::string e;
-        for (char c : name) {
-            if (c == ' ' || c == '#')
-                e += '\\';
-            e += c;
-        }
-        return e;
-    };
-    std::ofstream depfile(path, std::ios::binary);
-    depfile << escaped(target) << ":";
-    for (const std::string& input : inputs)
-        depfile << " \\\n  " << escaped(input);
-    depfile << "\n";
-    if (depfile.close(), !depfile)
-        throw Error(path + ": cannot write");
-}
-
 int usage()
 {
     std::cerr << "usage: InstallerScript KIT.yaml -o SCRIPT.bin [--rez SCRIPT.r] [--sources FOLDER]... [--depfile FILE]\n"
-                 "       InstallerScript --check SCRIPT.bin\n";
+                 "       InstallerScript --check SCRIPT.bin\n"
+                 "Kits follow version " << kKitSchemaVersion << " of the kit schema.\n";
     return 3;
 }
 

@@ -41,9 +41,11 @@ target_link_libraries(installer_common PRIVATE libhfs)
 # built into the tool so that it always matches the one editors use.
 find_package(yaml-cpp REQUIRED)
 find_package(valijson REQUIRED)
-file(READ schema/macinstaller.schema.json KIT_SCHEMA)
+file(READ schema/v1/macinstaller.schema.json KIT_SCHEMA)
+string(REGEX MATCH "Version ([0-9]+\\.[0-9]+) of the kit schema" _ "${KIT_SCHEMA}")
+set(KIT_SCHEMA_VERSION "${CMAKE_MATCH_1}")
 configure_file(InstallerScript/kit-schema.cpp.in kit-schema.cpp @ONLY)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS schema/macinstaller.schema.json)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS schema/v1/macinstaller.schema.json)
 
 # The code resources of profile P2 run on the Macintosh: Retro68 compiles
 # each entry point of functions/ into flat code, built into InstallerScript.
@@ -90,6 +92,10 @@ target_compile_definitions(InstallerScript PRIVATE
 
 add_executable(MakeInstaller MakeInstaller/main.cpp)
 target_link_libraries(MakeInstaller PRIVATE installer_kit)
+
+# add_installer() beside the tools: a project includes it from the build folder,
+# whose path it already gives as MAKEINSTALLER_TOOLS.
+configure_file(cmake/add_installer.cmake add_installer.cmake COPYONLY)
 
 enable_testing()
 add_executable(unit-tests tests/unit-tests.cpp)

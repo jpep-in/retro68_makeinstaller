@@ -11,13 +11,20 @@
 #       [SOURCES <folder>...]  where the kit's relative sources are looked for,
 #                              in turn: by default the current binary folder,
 #                              then the kit's folder
+#       [DISKS <dsk|hda>...]   the disks to write: by default <name>.dsk,
+#                              and <name>.hda with MAKEINSTALLER_DRIVER_FROM
 #       [DEPENDS <target>...]) the targets that build the sources, such as
 #                              <application>_APPL
 #
 # The target <name>_INSTALLER writes, in the current binary folder, the
-# script, then <name>.dsk and, with MAKEINSTALLER_DRIVER_FROM, <name>.hda.
-# Without APPLE_INSTALLER it writes the script alone, unless
-# MAKEINSTALLER_STRICT is on.
+# script, then the disks. Each is written again when the kit or a file it
+# names changes. Without APPLE_INSTALLER it writes the script alone; without
+# InstallerScript and MakeInstaller there is no target. MAKEINSTALLER_STRICT
+# makes both a configuration error.
+#
+# The build folder of retro68_makeinstaller holds a copy of this module
+# beside the tools: a project can add MAKEINSTALLER_TOOLS to
+# CMAKE_MODULE_PATH and include(add_installer OPTIONAL).
 include_guard(GLOBAL)
 
 if(CMAKE_VERSION VERSION_LESS 3.20)
@@ -30,16 +37,16 @@ set(APPLE_INSTALLER "" CACHE FILEPATH "Apple's Installer 4.0.3, in MacBinary: wi
 set(MAKEINSTALLER_DRIVER_FROM "" CACHE FILEPATH
     "A partitioned disk image whose driver the .hda disks of add_installer() take: without it, no .hda")
 set(MAKEINSTALLER_TOOLS "" CACHE PATH "Folder of InstallerScript and MakeInstaller: the build folder of retro68_makeinstaller")
-option(MAKEINSTALLER_STRICT "add_installer() fails the configuration without APPLE_INSTALLER" OFF)
+option(MAKEINSTALLER_STRICT "add_installer() fails the configuration without APPLE_INSTALLER or the tools" OFF)
 
-find_program(INSTALLERSCRIPT_TOOL InstallerScript HINTS "${MAKEINSTALLER_TOOLS}")
-find_program(MAKEINSTALLER_TOOL MakeInstaller HINTS "${MAKEINSTALLER_TOOLS}")
+find_program(INSTALLERSCRIPT_TOOL InstallerScript HINTS "${MAKEINSTALLER_TOOLS}" "${CMAKE_CURRENT_LIST_DIR}")
+find_program(MAKEINSTALLER_TOOL MakeInstaller HINTS "${MAKEINSTALLER_TOOLS}" "${CMAKE_CURRENT_LIST_DIR}")
 
 cmake_policy(PUSH)
 cmake_policy(SET CMP0116 NEW) # Ninja reads the depfile's paths as InstallerScript writes them
 
 function(add_installer name)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "KIT;SCRIPT;SIZE" "SOURCES;DEPENDS")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "KIT;SCRIPT;SIZE" "SOURCES;DISKS;DEPENDS")
     if(ARG_UNPARSED_ARGUMENTS OR ARG_KEYWORDS_MISSING_VALUES)
         message(FATAL_ERROR "add_installer(${name}): unexpected or empty argument: "
                             "${ARG_UNPARSED_ARGUMENTS} ${ARG_KEYWORDS_MISSING_VALUES}")
@@ -52,8 +59,27 @@ function(add_installer name)
         message(FATAL_ERROR "add_installer(${name}): ${kit} not found")
     endif()
     if(NOT INSTALLERSCRIPT_TOOL OR NOT MAKEINSTALLER_TOOL)
-        message(FATAL_ERROR "add_installer(${name}): InstallerScript or MakeInstaller not found: "
-                            "set MAKEINSTALLER_TOOLS to the build folder of retro68_makeinstaller")
+        set(level STATUS)
+        if(MAKEINSTALLER_STRICT)
+            set(level FATAL_ERROR)
+        endif()
+        message(${level} "add_installer(${name}): InstallerScript or MakeInstaller not found, no installer: "
+                         "set MAKEINSTALLER_TOOLS to the build folder of retro68_makeinstaller")
+        return()
+    endif()
+    if(NOT DEFINED ARG_DISKS)
+        set(ARG_DISKS dsk)
+        if(MAKEINSTALLER_DRIVER_FROM)
+            list(APPEND ARG_DISKS hda)
+        endif()
+    endif()
+    foreach(disk IN LISTS ARG_DISKS)
+        if(NOT disk MATCHES "^(dsk|hda)$")
+            message(FATAL_ERROR "add_installer(${name}): DISKS ${disk}: expected dsk or hda")
+        endif()
+    endforeach()
+    if("hda" IN_LIST ARG_DISKS AND NOT MAKEINSTALLER_DRIVER_FROM)
+        message(FATAL_ERROR "add_installer(${name}): DISKS hda needs MAKEINSTALLER_DRIVER_FROM, a partitioned disk image")
     endif()
     if(NOT ARG_SCRIPT)
         set(ARG_SCRIPT "${name} Script.bin")
@@ -102,15 +128,19 @@ function(add_installer name)
         if(ARG_SIZE)
             list(APPEND disk_args --size "${ARG_SIZE}")
         endif()
-        add_custom_command(
-            OUTPUT "${out}/${name}.dsk"
-            COMMAND "${MAKEINSTALLER_TOOL}" ${disk_args} -o "${out}/${name}.dsk"
-            DEPENDS "${script}" "${APPLE_INSTALLER}" "${MAKEINSTALLER_TOOL}"
-            COMMENT "Writing the distribution disk ${name}.dsk"
-            VERBATIM)
-        list(APPEND outputs "${out}/${name}.dsk")
+        # The depfile names the documents and images of the kit's disk.
+        if("dsk" IN_LIST ARG_DISKS)
+            add_custom_command(
+                OUTPUT "${out}/${name}.dsk"
+                COMMAND "${MAKEINSTALLER_TOOL}" ${disk_args} -o "${out}/${name}.dsk" --depfile "${out}/${name}.dsk.d"
+                DEPENDS "${script}" "${APPLE_INSTALLER}" "${MAKEINSTALLER_TOOL}"
+                DEPFILE "${out}/${name}.dsk.d"
+                COMMENT "Writing the distribution disk ${name}.dsk"
+                VERBATIM)
+            list(APPEND outputs "${out}/${name}.dsk")
+        endif()
 
-        if(MAKEINSTALLER_DRIVER_FROM)
+        if("hda" IN_LIST ARG_DISKS)
             set(signature "")
             if(EXISTS "${MAKEINSTALLER_DRIVER_FROM}")
                 file(READ "${MAKEINSTALLER_DRIVER_FROM}" signature LIMIT 2 HEX)
@@ -122,8 +152,9 @@ function(add_installer name)
             add_custom_command(
                 OUTPUT "${out}/${name}.hda"
                 COMMAND "${MAKEINSTALLER_TOOL}" ${disk_args} -o "${out}/${name}.hda"
-                        --driver-from "${MAKEINSTALLER_DRIVER_FROM}"
+                        --driver-from "${MAKEINSTALLER_DRIVER_FROM}" --depfile "${out}/${name}.hda.d"
                 DEPENDS "${script}" "${APPLE_INSTALLER}" "${MAKEINSTALLER_TOOL}" "${MAKEINSTALLER_DRIVER_FROM}"
+                DEPFILE "${out}/${name}.hda.d"
                 COMMENT "Writing the distribution disk ${name}.hda"
                 VERBATIM)
             list(APPEND outputs "${out}/${name}.hda")

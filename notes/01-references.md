@@ -17,6 +17,7 @@ Les deux kits ont été téléchargés le 30 octobre 2026 par [prototypes/discma
 - [Technical Note PT11, Apple's Multidisk Installer](https://leopard-adc.pepas.com/technotes/pt/pt_11.html) : Installer 3.2, types de scripts `cfbj` et `bjbc`, licence.
 - [Technical Note PT520, Installer Q&As](https://leopard-adc.pepas.com/technotes/pt/pt_520.html) : dates, annulation, compression.
 - [Inside Macintosh, volume IV](https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_IV_1986.pdf) : File Manager HFS, Resource Manager, format du fork de ressources.
+- [Apple II File Type Note $E0/$0005](https://web.archive.org/web/20030514140614/http://web.pdx.edu/~heiss/technotes/ftyp/ftn.e0.0005.html) (mai 1992, copie archivée) : format d'une image de Disk Copy 4.2, lu par MakeInstaller ([note 27](27-dossier-rempli-depuis-une-image.md)).
 - « Apple Directions », avril 1994, p. 17 : Installer 4.0 et compatibilité des scripts 3.1 à 3.4.x (non relu).
 
 ## Outils
@@ -38,3 +39,4 @@ Fichiers tirés des supports personnels de l'utilisateur, jamais publiés : scri
 | --- | --- |
 | 31 octobre 2026 | Rédaction. |
 | 2 novembre 2026 | Wi-Fi DA ajouté (note 23). |
+| 4 novembre 2026 | File Type Note du format de Disk Copy 4.2 (note 27). |

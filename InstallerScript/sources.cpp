@@ -6,6 +6,7 @@
 
 #include <cctype>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <set>
 
@@ -73,7 +74,29 @@ std::vector<SourceFile> readSources(const Kit& kit, const std::vector<std::strin
 
 std::string diskPath(const Kit& kit, const SourceFile& source)
 {
-    return kit.name + ":" + (kit.disk.folder.empty() ? "" : kit.disk.folder + ":") + source.diskName;
+    return kit.name + ":" + (kit.disk.packagesFolder.empty() ? "" : kit.disk.packagesFolder + ":") + source.diskName;
+}
+
+// shortcut: only spaces and '#' are escaped; escape '$' and '\' as well
+// when a path needs them.
+void writeDepfile(const std::string& path, const std::string& target, const std::vector<std::string>& inputs)
+{
+    auto escaped = [](const std::string& name) {
+        std::string e;
+        for (char c : name) {
+            if (c == ' ' || c == '#')
+                e += '\\';
+            e += c;
+        }
+        return e;
+    };
+    std::ofstream depfile(path, std::ios::binary);
+    depfile << escaped(target) << ":";
+    for (const std::string& input : inputs)
+        depfile << " \\\n  " << escaped(input);
+    depfile << "\n";
+    if (depfile.close(), !depfile)
+        throw Error(path + ": cannot write");
 }
 
 } // namespace makeinstaller

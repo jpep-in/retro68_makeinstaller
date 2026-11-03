@@ -35,12 +35,18 @@ The build places `InstallerScript` and `MakeInstaller` in the `build` folder.
 
 ### Kit description
 
-A kit is a YAML file validated by the JSON Schema [schema/macinstaller.schema.json](schema/macinstaller.schema.json). InstallerScript validates each kit against this schema before writing the script, and reports each error with its line and column. The editor uses the same schema: with the line `# yaml-language-server: $schema=…` at the top of the kit, CLion and Visual Studio Code (with Red Hat's YAML extension) complete the keys, show their description on hover and underline invalid values while typing ([note 12](notes/12-kit-yaml-et-schema.md)).
+A kit is a YAML file validated by the JSON Schema [schema/v1/macinstaller.schema.json](schema/v1/macinstaller.schema.json). InstallerScript validates each kit against this schema before writing the script, and reports each error with its line and column. The editor uses the same schema: with the line `# yaml-language-server: $schema=…` at the top of the kit, CLion and Visual Studio Code (with Red Hat's YAML extension) complete the keys, show their description on hover and underline invalid values while typing ([note 12](notes/12-kit-yaml-et-schema.md)).
+
+The schema is versioned, and the tools print the version they follow (`InstallerScript` without arguments). The folder `schema/v1/` holds version 1.x. A minor version adds an optional key, and every kit written for version 1 stays valid; a major version, which tightens a pattern or removes, renames or requires a key, goes into `schema/v2/`, beside `v1`. A kit outside this repository names the schema by its address:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jpep-in/retro68_makeinstaller/main/schema/v1/macinstaller.schema.json
+```
 
 The kit of [examples/hello](examples/hello/kit.yaml) installs an application in a folder at the root of the target disk:
 
 ```yaml
-# yaml-language-server: $schema=../../schema/macinstaller.schema.json
+# yaml-language-server: $schema=../../schema/v1/macinstaller.schema.json
 name: Hello Kit
 packages:
   - name: Hello
@@ -186,19 +192,30 @@ The black-and-white picture is a PICT preceded by the 512-byte header that drawi
 
 ### Distribution disk
 
-MakeInstaller writes an HFS volume named after the kit that contains the Installer, the script and the sources. It produces a `.dsk` image, or a partitioned `.hda` image when the `--driver-from` option gives it a driver, then reads the volume back before publishing it ([note 14](notes/14-disque-de-distribution.md)). The `disk` key organizes this volume ([note 26](notes/26-disque-range-et-messages.md)):
+MakeInstaller writes an HFS volume named after the kit that contains the Installer, the script and the sources. It produces a `.dsk` image, or a partitioned `.hda` image when the `--driver-from` option gives it a driver, then reads the volume back before publishing it ([note 14](notes/14-disque-de-distribution.md)). The `disk` key organizes this volume ([note 26](notes/26-disque-range-et-messages.md), [note 27](notes/27-dossier-rempli-depuis-une-image.md)):
 
 ```yaml
 disk:
-  folder: Installer Files                     # folder of the sources
+  packages-folder: Installer Files           # folder of the packages' files
   documents: [{ name: Read Me, source: Read Me.txt }]
-  folders: [Extras]                           # empty folders, filled by another tool
+  folders:
+    - name: Extras                            # an empty folder
+    - name: NSI 1.4.5 for System 6            # filled from a disk image
+      source: Network Software Installer 1.4.5.img
+    - name: NSI 1.5.1 for System 7
+      source: Network Software Installer 1.5.1.img
+      rename: { Network Software Installer: NSI 1.5.1 Script }
   icons:                                      # rows of icons in the disk's window
     - [Installer, Hello Kit Script, Read Me]
-    - [Extras, Installer Files]
+    - [NSI 1.4.5 for System 6, NSI 1.5.1 for System 7, Installer Files]
+    - [Extras]
 ```
 
-The `folder` key places the sources in a folder at the root. A `.txt` document in UTF-8 becomes a TeachText document in MacRoman; any other document is read as MacBinary. The `icons` key arranges the icons of the root, from top to bottom and from left to right, and every item of the root must appear in it. These names are the names on the disk: the Installer keeps the name of its MacBinary header, "Installer" for Apple's, whatever the name of the file given to `--installer`, and the script takes the name of its file without the `.bin` extension. The windows open by icon, sized to their rows, and the sources are arranged three per row in their folder.
+In the kit, `source` always names a file of the build machine, looked for in the `--sources` folders; the other keys of `disk` describe the distribution disk, on which the Installer finds its files when it runs. The `packages-folder` key places the files of the packages in a folder at the root, where the script looks for them. A `.txt` document in UTF-8 becomes a TeachText document in MacRoman; any other document is read as MacBinary.
+
+A folder of the `folders` key is empty, or holds the volume of a disk image: a raw HFS image (`.img`, `.dsk`), a Disk Copy 4.2 image, a partitioned image (`.hda`, its first HFS partition), or one of these in MacBinary. MakeInstaller recognizes the format from the file's content, not from its extension, and refuses an archive, which must be expanded first. The files at the root of the volume go into the folder, the Finder's Desktop files left out, and the folders of the volume go into a subfolder that bears the volume's name. This is how another installer runs from the folder: Apple's Installer looks for its sources on a disk with that name, or in a folder of that name beside it. A file that bears the volume's name, such as the script of Network Software Installer 1.5.1, would take the name of that subfolder; the `rename` key gives it another name. The copied files keep their dates and their Finder information, which a script checks.
+
+The `icons` key arranges the icons of the root, from top to bottom and from left to right, and every item of the root must appear in it. These names are the names on the disk: the Installer keeps the name of its MacBinary header, "Installer" for Apple's, whatever the name of the file given to `--installer`, and the script takes the name of its file without the `.bin` extension. The windows open by icon, sized to their rows. The files of the packages are arranged three per row in their folder; in a folder filled from an image, the Installer, the script and the Read Me come first, and the subfolder of the sources last.
 
 ### Command-line build
 
@@ -206,7 +223,7 @@ The `folder` key places the sources in a folder at the root. A `.txt` document i
 build/InstallerScript kit.yaml -o "Hello Kit Script.bin" --sources <folder of the sources>
 build/InstallerScript --check "Hello Kit Script.bin"
 build/MakeInstaller kit.yaml --installer "Installer 4.0.3.bin" --script "Hello Kit Script.bin" \
-    -o "Hello Kit.dsk" --sources <folder of the sources> [--size 800K]
+    -o "Hello Kit.dsk" --sources <folder of the sources> [--size 800K] [--depfile <file>]
 build/MakeInstaller ... -o "Hello Kit.hda" --driver-from <partitioned image>
 ```
 
@@ -236,7 +253,17 @@ cmake -S examples/hello -B build-hello \
 cmake --build build-hello
 ```
 
-The `HelloKit_INSTALLER` target then writes the script, then `HelloKit.dsk` and `HelloKit.hda`, in the build folder. Without `APPLE_INSTALLER`, it writes the script only; the `MAKEINSTALLER_STRICT` option then makes the configuration fail ([note 15](notes/15-add-installer-et-exemple.md)).
+The `HelloKit_INSTALLER` target then writes the script, then `HelloKit.dsk` and `HelloKit.hda`, in the build folder. The `DISKS` argument chooses the disks, such as `DISKS hda` for a partitioned image alone. Each output is written again when a file it is made from changes: the kit, a source, a document or an image of the disk, the Installer or a tool. Without `APPLE_INSTALLER`, the target writes the script only; without InstallerScript and MakeInstaller, there is no target, and the configuration goes on. The `MAKEINSTALLER_STRICT` option turns both cases into configuration errors ([note 15](notes/15-add-installer-et-exemple.md), [note 27](notes/27-dossier-rempli-depuis-une-image.md)).
+
+The build folder of the tools holds a copy of the module. A project whose installer is optional, because most of the people who build it have neither the tools nor the files it installs, includes it from there:
+
+```cmake
+list(APPEND CMAKE_MODULE_PATH "${MAKEINSTALLER_TOOLS}")
+include(add_installer OPTIONAL RESULT_VARIABLE have_add_installer)
+if(have_add_installer)
+    add_installer(MyKit KIT installer/kit.yaml SIZE 4M DISKS hda DEPENDS MyApp_APPL)
+endif()
+```
 
 ### Verification
 

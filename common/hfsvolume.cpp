@@ -197,10 +197,42 @@ MacFile HfsVolume::readFile(const std::string& name, const std::string& folder)
     return file;
 }
 
-void HfsVolume::makeFolder(const std::string& name, std::int16_t v, std::int16_t h, const FinderWindow* window)
+std::string HfsVolume::name()
 {
-    checkHfsName(name);
-    const std::string path = ":" + name, shown = "\"" + macRomanToUtf8(name) + "\"";
+    hfsvolent ent;
+    if (hfs_vstat(vol_, &ent) == -1)
+        throw hfsError("volume");
+    return ent.name;
+}
+
+std::vector<FolderEntry> HfsVolume::list(const std::string& folder)
+{
+    const std::string path = ":" + folder, shown = folder.empty() ? "root folder" : "\"" + macRomanToUtf8(folder) + "\"";
+    hfsdir* dir = hfs_opendir(vol_, path.c_str());
+    if (!dir)
+        throw hfsError(shown);
+    std::vector<FolderEntry> entries;
+    hfsdirent ent;
+    while (hfs_readdir(dir, &ent) == 0)
+        entries.push_back({ent.name, (ent.flags & HFS_ISDIR) != 0});
+    hfs_closedir(dir);
+    return entries;
+}
+
+FolderInfo HfsVolume::folderInfo(const std::string& folder)
+{
+    const std::string path = ":" + folder;
+    hfsdirent ent;
+    if (hfs_stat(vol_, path.c_str(), &ent) == -1)
+        throw hfsError(folder.empty() ? "root folder" : "\"" + macRomanToUtf8(folder) + "\"");
+    const auto& r = ent.u.dir.rect;
+    return {static_cast<std::uint16_t>(ent.fdflags), ent.fdlocation.v, ent.fdlocation.h, {r.top, r.left, r.bottom, r.right}};
+}
+
+void HfsVolume::makeFolder(const std::string& folder, std::int16_t v, std::int16_t h, const FinderWindow* window)
+{
+    checkHfsName(folder.substr(folder.rfind(':') + 1));
+    const std::string path = ":" + folder, shown = "\"" + macRomanToUtf8(folder) + "\"";
     if (hfs_mkdir(vol_, path.c_str()) == -1) {
         if (errno == EEXIST)
             throw Error(shown + ": a file or folder of that name (case ignored) is already on the volume");
@@ -222,30 +254,38 @@ void HfsVolume::makeFolder(const std::string& name, std::int16_t v, std::int16_t
 void HfsVolume::setIconViews(const std::string& image)
 {
     // Inside Macintosh: Files, 2-61 to 2-75: master directory block at byte
-    // 1024; catalog leaf nodes chained from the header node; frView at byte
-    // 14 of the DInfo, itself at byte 22 of a folder record.
+    // 1024, with the catalog's size and its first three extents; catalog
+    // leaf nodes chained from the header node; frView at byte 14 of the
+    // DInfo, itself at byte 22 of a folder record.
     constexpr std::uint16_t kByIcon = 0x0100;
     std::vector<std::uint8_t> v = readFileBytes(image);
     auto get16 = [&](std::size_t at) { return static_cast<std::uint32_t>(v.at(at) << 8 | v.at(at + 1)); };
     auto get32 = [&](std::size_t at) { return get16(at) << 16 | get16(at + 2); };
     const std::size_t mdb = 1024;
     const std::uint32_t blockSize = get32(mdb + 0x14);
-    const std::size_t catalog = 512 * get16(mdb + 0x1C) + std::size_t(get16(mdb + 0x96)) * blockSize;
-    const std::size_t extent = std::size_t(get16(mdb + 0x98)) * blockSize;
-    const std::uint32_t nodeSize = get16(catalog + 32);
-    for (std::uint32_t leaf = get32(catalog + 24); leaf;) {
-        if ((leaf + 1) * std::size_t(nodeSize) > extent)
-            throw Error(image + ": the catalog goes beyond its first extent");
-        const std::size_t node = catalog + std::size_t(leaf) * nodeSize;
-        for (std::uint32_t k = 0, count = get16(node + 10); k < count; ++k) {
-            const std::size_t key = node + get16(node + nodeSize - 2 - 2 * k);
-            const std::size_t record = key + 1 + v.at(key) + (1 + v.at(key)) % 2; // the key, padded to a word
-            if (v.at(record) == 1 && get16(record + 36) == 0) {                  // a folder without a view
-                v.at(record + 36) = kByIcon >> 8;
-                v.at(record + 37) = kByIcon & 0xFF;
+    const std::size_t first = 512 * get16(mdb + 0x1C);
+    std::vector<std::size_t> blocks; // offset in the image of each block of the catalog
+    for (int k = 0; k < 3; ++k)
+        for (std::uint32_t b = 0; b < get16(mdb + 0x98 + 4 * k); ++b)
+            blocks.push_back(first + (get16(mdb + 0x96 + 4 * k) + std::size_t(b)) * blockSize);
+    if (blocks.size() * blockSize < get32(mdb + 0x92))
+        throw Error(image + ": the catalog goes beyond its first three extents");
+    auto at = [&](std::size_t offset) { return blocks.at(offset / blockSize) + offset % blockSize; };
+    auto byte = [&](std::size_t offset) -> std::uint8_t& { return v.at(at(offset)); };
+    auto word = [&](std::size_t offset) { return static_cast<std::uint32_t>(byte(offset) << 8 | byte(offset + 1)); };
+    auto longWord = [&](std::size_t offset) { return word(offset) << 16 | word(offset + 2); };
+    const std::uint32_t nodeSize = word(32);
+    for (std::uint32_t leaf = longWord(24); leaf;) {
+        const std::size_t node = std::size_t(leaf) * nodeSize;
+        for (std::uint32_t k = 0, count = word(node + 10); k < count; ++k) {
+            const std::size_t key = node + word(node + nodeSize - 2 - 2 * k);
+            const std::size_t record = key + 1 + byte(key) + (1 + byte(key)) % 2; // the key, padded to a word
+            if (byte(record) == 1 && word(record + 36) == 0) {                   // a folder without a view
+                byte(record + 36) = kByIcon >> 8;
+                byte(record + 37) = kByIcon & 0xFF;
             }
         }
-        leaf = get32(node);
+        leaf = longWord(node);
     }
     writeFileBytes(image, v);
 }

@@ -1,6 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/jpep-in/retro68_makeinstaller/main/schema/macinstaller.schema.json",
+  "$id": "https://raw.githubusercontent.com/jpep-in/retro68_makeinstaller/main/schema/v1/macinstaller.schema.json",
+  "$comment": "Version 1.0 of the kit schema. A minor version adds an optional key, and every kit of version 1 stays valid; a major version, which tightens a pattern or removes, renames or requires a key, lives in schema/v2.",
   "title": "Classic Macintosh installer kit",
   "description": "What a kit installs. InstallerScript turns it into an Apple Installer 4.x script that never replaces a newer version of a file.",
   "type": "object",
@@ -61,8 +62,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "folder": {
-          "description": "Folder at the root of the disk that holds the kit's files; the script looks for them there. Without it, they lie at the root.",
+        "packages-folder": {
+          "description": "Folder at the root of the disk that holds the files of the packages; the script looks for them there. Without it, they lie at the root.",
           "$ref": "#/definitions/macName"
         },
         "documents": {
@@ -83,12 +84,30 @@
           }
         },
         "folders": {
-          "description": "Empty folders created at the root, for another tool to fill after MakeInstaller.",
+          "description": "Folders at the root of the disk, not installed: empty, or holding the contents of a disk image, such as another installer's floppy.",
           "type": "array",
-          "items": { "$ref": "#/definitions/macName" }
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "$ref": "#/definitions/macName" },
+              "source": {
+                "description": "A disk image whose volume fills the folder: raw HFS (.img, .dsk), Disk Copy 4.2, partitioned (.hda, its first HFS partition), or one of these in MacBinary. The files at the root of the volume go into the folder, and its folders into a subfolder named after the volume, where an Installer copied with them looks for its sources. The Finder's Desktop files are left out. Looked for as a source file is.",
+                "type": "string",
+                "minLength": 1
+              },
+              "rename": {
+                "description": "New names of files at the root of the volume, by their name on the volume: a file named after the volume, such as an installer script, must be renamed, since the subfolder takes that name.",
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": { "$ref": "#/definitions/macName" }
+              }
+            }
+          }
         },
         "icons": {
-          "description": "Rows of icons in the window of the disk, from top to bottom, each from left to right: names of the Installer, the script, the folder, documents and folders. The window is sized to them, and the kit's files are set out in rows of three in their folder. Without it, the Finder places every icon.",
+          "description": "Rows of icons in the window of the disk, from top to bottom, each from left to right: names of the Installer, the script, the packages folder, documents and folders. The window is sized to them; the files of the packages, and the first level of a folder filled from an image, are set out in rows of three. Without it, the Finder places every icon.",
           "type": "array",
           "minItems": 1,
           "items": {

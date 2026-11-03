@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../schema/macinstaller.schema.json
+# yaml-language-server: $schema=../../schema/v1/macinstaller.schema.json
 # The kit of the example: Hello, in a folder at the root of the target disk.
 # Hello.bin is built by add_application(), in the binary folder.
 name: Hello Kit

@@ -531,7 +531,7 @@ private:
 
     void writeSources()
     {
-        r << "\n/* Source files, " << (kit.disk.folder.empty() ? "at the root" : "in the folder \"" + macRomanToUtf8(kit.disk.folder) + "\"")
+        r << "\n/* Source files, " << (kit.disk.packagesFolder.empty() ? "at the root" : "in the folder \"" + macRomanToUtf8(kit.disk.packagesFolder) + "\"")
           << " of the distribution disk \"" << macRomanToUtf8(kit.name)
           << "\": fork sizes,\n   creation date, and version from their 'vers' 1 resource (0 without one). */\n";
         for (const auto& s : sources)

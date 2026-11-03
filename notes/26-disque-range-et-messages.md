@@ -86,3 +86,4 @@ disk:
 | Date | Révision |
 | --- | --- |
 | 3 novembre 2026 | Rédaction. |
+| 4 novembre 2026 | La clé `folder` devient `packages-folder`, et `folders` une liste d'objets, éventuellement remplis depuis une image ([note 27](27-dossier-rempli-depuis-une-image.md)). |
