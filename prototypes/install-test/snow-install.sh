@@ -10,14 +10,16 @@
 # CASE_DIR holds "Kit Script.bin", cible.hda and apps.txt (or Payload.bin),
 # as written by mkkit*.py. The run and its screenshots go to CASE_DIR/run-TAG;
 # the target disk after the run is CASE_DIR/run-TAG/scsi1.img.
-# Variables: SYSTEM (partitioned System image), ROM, MODEL (Plus or SE30),
+# Variables: RETRO68_TOOLCHAIN and MAMBA_REPO (beside this repository by
+# default), SYSTEM (partitioned System image), ROM, MODEL (Plus or SE30),
 # SECONDS_RUN (110), DATETIME. With DIST, a distribution disk made by
 # MakeInstaller, the System keeps its Finder and nothing is copied to it:
 # DIST is attached at SCSI ID 2, and the clicks open the Installer from it.
 set -euo pipefail
 CASE="$1"; INSTALLER="$2"; TAG="$3"; shift 3
-T=/Users/john/git-repositories/Retro68-build/toolchain/bin
-MAMBA=/Users/john/git-repositories/mamba
+HERE="$(cd "$(dirname "$0")" && pwd)"
+T="${RETRO68_TOOLCHAIN:-$HERE/../../../Retro68-build/toolchain}/bin"
+MAMBA="${MAMBA_REPO:-$HERE/../../../mamba}"
 RUNNER="$MAMBA/build/snow-runner/release/snow-runner"
 ROMS="$HOME/Documents/MacEmulator/ROMs/Old_World_Mac_Roms"
 SYSTEM="${SYSTEM:-/Applications/Mini vMac/boot608.hda}"

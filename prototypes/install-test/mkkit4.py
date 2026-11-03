@@ -18,8 +18,10 @@ import datetime, importlib.util, os, struct, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 P = os.path.dirname(os.path.dirname(HERE))
-T = "/Users/john/git-repositories/Retro68-build/toolchain/bin/"
-MAMBA = "/Users/john/git-repositories/mamba"
+# Retro68 toolchain and Mamba checkout: RETRO68_TOOLCHAIN and MAMBA_REPO,
+# beside this repository by default.
+T = os.path.join(os.environ.get("RETRO68_TOOLCHAIN", os.path.join(P, "..", "Retro68-build", "toolchain")), "bin") + "/"
+MAMBA = os.environ.get("MAMBA_REPO", os.path.join(P, "..", "mamba"))
 TEMPLATE = "/Applications/Mini vMac/boot608.hda"
 PAYLOAD_VERS = "02008000"
 

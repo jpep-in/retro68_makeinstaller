@@ -9,7 +9,8 @@
 # of Cible, or Shut Down for the boot disk.
 #
 # Usage: finder-install.sh CASE_DIR DIST TAG MODE [snow-runner options...]
-# Variables: SYSTEM, MODEL (SE30 by default), SECONDS_RUN; T0 (desktop ready,
+# Variables: SYSTEM (system7.0.1.hda of MAMBA_REPO by default), MODEL (SE30
+# by default), SECONDS_RUN; T0 (desktop ready,
 # in emulated ms); OPEN=keys opens by selection and Command-O, then by typing
 # "Instal" in the kit window (the Finder of 7.5.3 misses a double-click on a
 # new disk); KITX/KITY (kit disk icon), INSTX/INSTY (Installer icon),
@@ -17,7 +18,7 @@
 set -euo pipefail
 case_dir="$1"; dist="$2"; tag="$3"; mode="$4"; shift 4
 HERE="$(cd "$(dirname "$0")" && pwd)"
-: "${SYSTEM:=/Users/john/git-repositories/mamba/build/snow/systemes/system7.0.1.hda}"
+: "${SYSTEM:=${MAMBA_REPO:-$HERE/../../../mamba}/build/snow/systemes/system7.0.1.hda}"
 : "${MODEL:=SE30}"
 t0="${T0:-25000}"
 open_kit=(--double-click "${KITX:-472},${KITY:-262},$t0" --double-click "${INSTX:-292},${INSTY:-192},$((t0 + 15000))")

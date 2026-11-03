@@ -8,7 +8,10 @@ bytes of its 'vers' 1 and 'Mvrs' 128 resources.
 """
 import datetime, os, struct, subprocess, sys
 
-T = "/Users/john/git-repositories/Retro68-build/toolchain/bin/"
+P = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Retro68 toolchain and Mamba checkout: RETRO68_TOOLCHAIN and MAMBA_REPO,
+# beside this repository by default.
+T = os.path.join(os.environ.get("RETRO68_TOOLCHAIN", os.path.join(P, "..", "Retro68-build", "toolchain")), "bin") + "/"
 img, work = sys.argv[1], sys.argv[2]
 names = sys.argv[3:] or ["Payload"]
 env = dict(os.environ, HOME=work)

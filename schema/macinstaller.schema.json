@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/jpep-in/retro68_makeinstaller/schema/macinstaller.schema.json",
+  "$id": "https://raw.githubusercontent.com/jpep-in/retro68_makeinstaller/main/schema/macinstaller.schema.json",
   "title": "Classic Macintosh installer kit",
   "description": "What a kit installs. InstallerScript turns it into an Apple Installer 4.x script that never replaces a newer version of a file.",
   "type": "object",

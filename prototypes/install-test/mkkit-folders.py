@@ -27,8 +27,10 @@ import importlib.util, os, struct, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 P = os.path.dirname(os.path.dirname(HERE))
-T = "/Users/john/git-repositories/Retro68-build/toolchain/bin/"
-MAMBA = "/Users/john/git-repositories/mamba"
+# Retro68 toolchain and Mamba checkout: RETRO68_TOOLCHAIN and MAMBA_REPO,
+# beside this repository by default.
+T = os.path.join(os.environ.get("RETRO68_TOOLCHAIN", os.path.join(P, "..", "Retro68-build", "toolchain")), "bin") + "/"
+MAMBA = os.environ.get("MAMBA_REPO", os.path.join(P, "..", "mamba"))
 TEMPLATE = "/Applications/Mini vMac/boot608.hda"  # System 6.0.8, and the driver of partitioned disks
 SYSTEM7 = os.environ.get("SYSTEM7", f"{MAMBA}/build/snow/systemes/system7.0.1.hda")
 SYSTEM7_FOLDER = os.environ.get("SYSTEM7_FOLDER", "System Folder")
