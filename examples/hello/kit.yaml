@@ -4,6 +4,6 @@
 name: Hello Kit
 packages:
   - name: Hello
-    description: Hello 1.0, an application built with Retro68.
+    easy-install-text: Hello 1.0, an application built with Retro68.
     files:
-      - { name: Hello, source: Hello.bin, folder: target-disk, path: Hello Folder }
+      - { name: Hello, source: Hello.bin, folder: target-disk, subfolder: Hello Folder }

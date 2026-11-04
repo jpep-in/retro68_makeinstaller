@@ -359,7 +359,7 @@ void testKit(const std::string& work)
     Kit kit;
     check(kitError(work,
                    header + "  - name: Mon Extension\n    restart: true\n    files:\n"
-                            "      - { name: Mon Extension, source: MonExtension.bin, folder: extensions, path: \"Mon Dossier:Sous\" }\n"
+                            "      - { name: Mon Extension, source: MonExtension.bin, folder: extensions, subfolder: \"Mon Dossier:Sous\" }\n"
                             "    remove:\n      - { name: Ancienne Extension, folder: extensions }\n",
                    &kit)
               .empty(),

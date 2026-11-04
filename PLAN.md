@@ -22,7 +22,7 @@ name: Mon Kit
 packages:
   - name: Mon Application
     files:
-      - { name: Mon Application, source: MonApplication.bin, folder: target-disk, path: Mon Application }
+      - { name: Mon Application, source: MonApplication.bin, folder: target-disk, subfolder: Mon Application }
 ```
 
 et obtient, avec l'Installer d'Apple donné une fois pour toutes à la configuration (`APPLE_INSTALLER`), un volume HFS de distribution contenant l'Installer, le script et les fichiers. On l'ouvre depuis un Macintosh qui a déjà un System, on lance l'Installer : il évalue les règles, propose une installation standard ou personnalisée et installe sans jamais remplacer une version plus récente.
@@ -486,3 +486,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 3 novembre 2026 | Disque rangé, messages groupés, version et icône de la fiche (note 26), à la demande de l'utilisateur pour le kit de Mamba ; guide du développeur dans le README. |
 | 3 novembre 2026 | Revue de publication : profil P3 décrit sans le nommer d'après Mamba, exemple du § 7.2 neutre. |
 | 4 novembre 2026 | Dossier rempli depuis une image, `add_installer()` facultatif, schéma en version 1 (note 27) ; installeur de Mamba construit par CMake. |
+| 4 novembre 2026 | Avant la publication : `renamed-files`, huit clés renommées, `application` et `fonts` retirées de la v1 (note 27). |

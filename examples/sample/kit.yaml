@@ -6,32 +6,33 @@ splash:                         # optional: shown when the Installer opens
   black-and-white: Splash.pict  # PICT file, at most 433 x 220 pixels
   color: Splash color.pict      # optional: on screens of 16 colors or more
 
-easy-install: Everything       # optional: Easy Install installs this bundle only
+easy-install-bundle: Everything  # optional: Easy Install installs this bundle only
 
 requires:                       # optional: files the target must hold before any installation
   - name: AppleTalk
     folder: system-folder
-    version: "58.0"
-    before-system: "7.0"        # only on a System earlier than 7.0
+    min-version: "58.0"
+    when-system-before: "7.0"   # the requirement holds only on a System earlier than 7.0
     message: "The selected disk named '^0' has no AppleTalk 58. Please install it, then open this Installer again."
 
 packages:
   - name: My Application
-    description: An application built with Retro68.
+    easy-install-text: An application built with Retro68.
     unless-present:               # optional: left out when the target holds this file
       - { name: My Application Pro, folder: target-disk, label: My Application Pro }
     files:
       - name: My Application
         source: MyApplication.bin
-        folder: application
+        folder: target-disk
+        subfolder: My Application Folder
   - name: My Extension
-    description: An extension, loaded at startup.
+    easy-install-text: An extension, loaded at startup.
     about:                          # the info window of Custom Install
       text: |
         My Extension adds a feature to the system at startup.
       version: 1.0
       date: 2026-11-01
-      memory: 64                    # KB
+      memory-kb: 64
       icon: { source: MyExtension.bin, id: 128 }  # the extension's own icon
     restart: true
     files:
@@ -43,18 +44,18 @@ packages:
         folder: extensions
 
   - name: My Driver
-    description: An Ethernet driver, in the System file.
+    easy-install-text: An Ethernet driver, in the System file.
     resources:
       - type: DRVR
         id: 62
         name: .ENET0
         source: MyDriver.bin
-        version: after-driver-name  # the four bytes after the driver's name
-        by-name: true               # replaces the .ENET0 driver, whatever its ID
+        version-at: after-driver-name  # the four bytes after the driver's name
+        replace-by-name: true          # replaces the .ENET0 driver, whatever its ID
 
 bundles:                        # optional: listed first in Custom Install
   - name: Everything
-    description: My Application, My Extension and the driver.
+    easy-install-text: My Application, My Extension and the driver.
     packages: [My Application, My Extension, My Driver]
   - name: My Extension alone
     packages: [My Extension]
@@ -67,7 +68,8 @@ disk:                           # optional: the layout of the distribution disk
     - name: Extras                   # an empty folder
     - name: Other Installer          # filled from another installer's disk image
       source: Other Installer.img
-      rename: { Other Installer: Other Installer Script }  # its script bears the volume's name
+      renamed-files:                 # its script bears the volume's name
+        - { from: Other Installer, name: Other Installer Script }
   icons:
     - [Installer, My Kit Script, Read Me]
     - [Other Installer, Extras, Installer Files]

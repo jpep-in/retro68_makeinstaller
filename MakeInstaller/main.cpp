@@ -267,7 +267,7 @@ void copyTree(HfsVolume& volume, const std::string& from, const std::string& to,
 }
 
 // A folder of the kit filled from its image. The files at the root of the
-// volume go into the folder, renamed as the kit says, the Finder's Desktop
+// volume go into the folder, renamed as renamed-files says, the Finder's Desktop
 // files left out; its folders go into a subfolder named after the volume,
 // in which an installer's script, copied with them, finds its sources.
 void fillFolder(const KitDiskFolder& folder, const std::vector<std::string>& sources, DiskContents& disk)
@@ -300,7 +300,7 @@ void fillFolder(const KitDiskFolder& folder, const std::vector<std::string>& sou
                 renamed.insert(e.name);
             } else if (folded(e.name) == folded(volumeName)) {
                 throw Error(shown + ": \"" + macRomanToUtf8(e.name) + "\" bears the volume's name, which the folder of"
-                            " its sources takes: give it another name with rename");
+                            " its sources takes: give it another name with renamed-files");
             }
             disk.files.push_back({file, folder.name, true});
             continue;
@@ -322,10 +322,18 @@ void fillFolder(const KitDiskFolder& folder, const std::vector<std::string>& sou
         disk.folders.push_back(sub);
         copyTree(volume, e.name, sub.path, disk);
     }
-    for (const auto& [from, to] : folder.rename)
-        if (!renamed.count(from))
-            throw Error(where(folder.place) + "rename: no file at the root of " + folder.source + " is named \""
-                        + macRomanToUtf8(from) + "\"");
+    for (const auto& [from, to] : folder.rename) {
+        if (renamed.count(from))
+            continue;
+        const std::vector<FolderEntry> root = volume.list();
+        const bool isFolder = std::any_of(root.begin(), root.end(), [&, &from = from](const FolderEntry& e) {
+            return e.folder && folded(e.name) == folded(from);
+        });
+        throw Error(where(folder.place) + "renamed-files: \"" + macRomanToUtf8(from) + "\" "
+                    + (isFolder ? "is a folder of " + folder.source + ": what it holds is looked for by its path,"
+                                                                          " by the script copied with it"
+                                : "names no file at the root of " + folder.source));
+    }
     volume.close();
 }
 

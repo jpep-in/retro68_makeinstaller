@@ -50,30 +50,30 @@ Le kit de [examples/hello](examples/hello/kit.yaml) installe une application dan
 name: Hello Kit
 packages:
   - name: Hello
-    description: Hello 1.0, an application built with Retro68.
+    easy-install-text: Hello 1.0, an application built with Retro68.
     files:
-      - { name: Hello, source: Hello.bin, folder: target-disk, path: Hello Folder }
+      - { name: Hello, source: Hello.bin, folder: target-disk, subfolder: Hello Folder }
 ```
 
 La clé `name` donne le nom du disque de distribution, sur lequel le script cherche ses sources. Le kit [examples/sample](examples/sample/kit.yaml) montre l'ensemble des clés.
 
 ### Paquets et fichiers
 
-Chaque paquet correspond à une case de l'installation personnalisée. Il porte un nom, une description, la liste des fichiers qu'il copie et, s'il y a lieu, des ressources à placer dans le System, des fichiers à supprimer et une fiche. Un fichier est décrit par son nom sur la cible, sa source en MacBinary, son dossier de destination et, au besoin, un chemin de sous-dossiers :
+Chaque paquet correspond à une case de l'installation personnalisée. Il porte un nom, la ligne qu'il affiche dans l'installation standard, la liste des fichiers qu'il copie et, s'il y a lieu, des ressources à placer dans le System, des fichiers à supprimer et une fiche. Un fichier est décrit par son nom sur la cible, sa source en MacBinary, son dossier de destination et, au besoin, des sous-dossiers de ce dossier, séparés par des deux-points :
 
 ```yaml
 packages:
   - name: Tools
-    description: My Tools 1.2
+    easy-install-text: My Tools 1.2
     restart: true                       # redémarrage demandé après l'installation
     files:
       - { name: My Tools, source: MyTools.bin, folder: control-panels }
-      - { name: Tools Help, source: Help.bin, folder: target-disk, path: My Tools:Help }
+      - { name: Tools Help, source: Help.bin, folder: target-disk, subfolder: My Tools:Help }
     remove:                             # supprimés quand le paquet s'installe
       - { name: My Tools (old), folder: control-panels }
 ```
 
-Les dossiers de destination sont `target-disk`, la racine de la cible, `system-folder`, `extensions`, `control-panels`, `preferences`, `apple-menu-items` et `startup-items`. L'Installer range chaque fichier dans le dossier spécial du System de la cible, sous le nom que lui donne la langue de ce System. Sous System 6, tous ces dossiers désignent le System Folder ([note 17](notes/17-dossiers-speciaux-et-system-7.md)). Le schéma connaît aussi `application` et `fonts`, qu'InstallerScript ne prend pas encore en charge.
+Les dossiers de destination sont `target-disk`, la racine de la cible, `system-folder`, `extensions`, `control-panels`, `preferences`, `apple-menu-items` et `startup-items`. L'Installer range chaque fichier dans le dossier spécial du System de la cible, sous le nom que lui donne la langue de ce System. Sous System 6, tous ces dossiers désignent le System Folder ([note 17](notes/17-dossiers-speciaux-et-system-7.md)). Dans toutes les clés du kit, `folder` désigne un dossier du disque cible ; `subfolder` lui est toujours relatif.
 
 La clé `remove` supprime des fichiers lorsque le paquet s'installe, par exemple une ancienne version enregistrée sous un autre nom. La clé `restart` demande un redémarrage après l'installation, lorsque le paquet modifie le System Folder actif.
 
@@ -89,11 +89,11 @@ packages:
         id: 62
         name: .ENET0
         source: MyDriver.bin
-        version: after-driver-name      # la version suit le nom du driver
-        by-name: true                   # remplace le .ENET0 installé, quel que soit son ID
+        version-at: after-driver-name   # la version suit le nom du driver
+        replace-by-name: true           # remplace le .ENET0 installé, quel que soit son ID
 ```
 
-La valeur `after-driver-name` lit la version après le nom d'un `DRVR` ; la valeur `in-header` la lit dans l'en-tête d'une ressource de code au format d'AppleTalk. Avec `by-name`, l'installation remplace la ressource de même nom, quel que soit son ID ([note 16](notes/16-ressources-du-system.md)).
+La clé `version-at` indique où la ressource porte sa version : `after-driver-name` la lit après le nom d'un `DRVR`, `in-header` dans l'en-tête d'une ressource de code au format d'AppleTalk. Avec `replace-by-name`, l'installation remplace la ressource de même nom, quel que soit son ID ([note 16](notes/16-ressources-du-system.md)).
 
 ### Accessoires de bureau
 
@@ -110,21 +110,21 @@ L'Installer place alors l'accessoire dans le System avant System 7, avec les res
 
 ### Protection des composants existants
 
-L'installeur ne remplace jamais un composant plus récent que celui du kit. Cette règle est le contrat de la section 3 de [PLAN.md](PLAN.md), vérifié dans la [note 10](notes/10-contrat-a0-meme-version-et-sans-vers.md). Un fichier déjà présent sur la cible n'est remplacé que si sa ressource `vers` 1 est plus ancienne que celle de la source ; un fichier plus récent, ou dépourvu de `vers`, reste en place. La même règle s'applique aux ressources du System, sur la version lue à l'emplacement que donne la clé `version`. Une source dépourvue de `vers` 1 ne s'installe que là où elle manque, et InstallerScript le signale par un avertissement. Chaque fichier livré doit donc porter une ressource `vers` 1, et sa version doit avancer à chaque publication.
+L'installeur ne remplace jamais un composant plus récent que celui du kit. Cette règle est le contrat de la section 3 de [PLAN.md](PLAN.md), vérifié dans la [note 10](notes/10-contrat-a0-meme-version-et-sans-vers.md). Un fichier déjà présent sur la cible n'est remplacé que si sa ressource `vers` 1 est plus ancienne que celle de la source ; un fichier plus récent, ou dépourvu de `vers`, reste en place. La même règle s'applique aux ressources du System, sur la version lue à l'emplacement que donne la clé `version-at`. Une source dépourvue de `vers` 1 ne s'installe que là où elle manque, et InstallerScript le signale par un avertissement. Chaque fichier livré doit donc porter une ressource `vers` 1, et sa version doit avancer à chaque publication.
 
 ### Installation standard et installation personnalisée
 
-L'installation standard affiche une ligne par paquet installé : la description du paquet, ou son nom si le kit n'en donne pas. Une description vide n'ajoute aucune ligne ; elle convient à un paquet que la ligne d'un autre paquet couvre déjà. La fenêtre affiche environ six lignes ; au-delà, l'Installer termine la liste par « and other software. ». Les ensembles (`bundles`) regroupent des paquets sous un nom et apparaissent en tête de l'installation personnalisée, et la clé `easy-install` désigne l'ensemble que l'installation standard installe :
+L'installation standard affiche une ligne par paquet installé : son `easy-install-text`, ou son nom si le kit n'en donne pas. Un texte vide n'ajoute aucune ligne ; il convient à un paquet que la ligne d'un autre paquet couvre déjà. La fenêtre affiche environ six lignes ; au-delà, l'Installer termine la liste par « and other software. ». Les ensembles (`bundles`) regroupent des paquets sous un nom et apparaissent en tête de l'installation personnalisée, et la clé `easy-install-bundle` désigne l'ensemble que l'installation standard installe ; l'`easy-install-text` d'un ensemble ouvre la fenêtre :
 
 ```yaml
-easy-install: Everything
+easy-install-bundle: Everything
 packages:
-  - { name: My App, description: "• My App version 1.0", files: [...] }
-  - { name: My Driver, description: "• My Driver version 2.1", resources: [...] }
-  - { name: Driver Shell, description: "", resources: [...] }    # aucune ligne
+  - { name: My App, easy-install-text: "• My App version 1.0", files: [...] }
+  - { name: My Driver, easy-install-text: "• My Driver version 2.1", resources: [...] }
+  - { name: Driver Shell, easy-install-text: "", resources: [...] }    # aucune ligne
 bundles:
   - name: Everything
-    description: Click Install to place  # ouvre la liste de l'installation standard
+    easy-install-text: Click Install to place  # ouvre la liste de l'installation standard
     packages: [My App, My Driver, Driver Shell]
 ```
 
@@ -142,7 +142,7 @@ packages:
         My App shows the time. Open it from the Apple menu.
       version: "1.0"             # sinon, la version du premier fichier installé
       date: 2026-11-01
-      memory: 64                 # Ko
+      memory-kb: 64
       icon: { source: MyApp.bin, id: 128 }   # l'icône du fichier, en couleur s'il en a une
 ```
 
@@ -156,14 +156,14 @@ La clé `min-system` fixe la version la plus ancienne du System acceptée. Sur u
 min-system: "6.0.7"
 ```
 
-La clé `requires` exige la présence d'un fichier, à une version donnée ou plus récente, avant toute installation. Son `message` indique à l'utilisateur le composant à installer d'abord, et la clé `before-system` limite la vérification aux Systems antérieurs à une version. Dans ce message, l'Installer remplace `^0` par le nom du disque cible ; il ne le fait pas dans les lignes de l'installation standard :
+La clé `requires` exige la présence d'un fichier, à la version `min-version` ou plus récente, avant toute installation. Son `message` indique à l'utilisateur le composant à installer d'abord, et la clé `when-system-before` limite l'exigence aux Systems antérieurs à une version. Dans ce message, l'Installer remplace `^0` par le nom du disque cible ; il ne le fait pas dans les lignes de l'installation standard :
 
 ```yaml
 requires:
   - name: AppleTalk
     folder: system-folder
-    version: "58.0"
-    before-system: "7.0"                # vérifié seulement sous System 6
+    min-version: "58.0"
+    when-system-before: "7.0"           # vérifié seulement sous System 6
     message: "The selected disk named '^0' needs AppleTalk 58 first."
 ```
 
@@ -204,7 +204,8 @@ disk:
       source: Network Software Installer 1.4.5.img
     - name: NSI 1.5.1 for System 7
       source: Network Software Installer 1.5.1.img
-      rename: { Network Software Installer: NSI 1.5.1 Script }
+      renamed-files:
+        - { from: Network Software Installer, name: NSI 1.5.1 Script }
   icons:                                      # rangées d'icônes de la fenêtre du disque
     - [Installer, Hello Kit Script, Read Me]
     - [NSI 1.4.5 for System 6, NSI 1.5.1 for System 7, Installer Files]
@@ -213,7 +214,7 @@ disk:
 
 Dans le kit, `source` désigne toujours un fichier de la machine de construction, cherché dans les dossiers `--sources` ; les autres clés de `disk` décrivent le disque de distribution, sur lequel l'Installer trouve ses fichiers au moment de l'installation. La clé `packages-folder` place les fichiers des paquets dans un dossier de la racine, où le script les cherche. Un document `.txt` en UTF-8 devient un document TeachText en MacRoman ; un autre document est lu en MacBinary.
 
-Un dossier de la clé `folders` est vide, ou contient le volume d'une image disque : image HFS brute (`.img`, `.dsk`), image Disk Copy 4.2, image partitionnée (`.hda`, sa première partition HFS), ou l'une d'elles en MacBinary. MakeInstaller reconnaît le format au contenu du fichier, non à son extension, et refuse une archive, qu'il faut d'abord décompresser. Les fichiers de la racine du volume vont dans le dossier, sans les fichiers Desktop du Finder, et les dossiers du volume vont dans un sous-dossier qui porte le nom du volume. Un autre installeur fonctionne ainsi depuis le dossier : l'Installer d'Apple cherche ses sources sur un disque de ce nom, ou dans un dossier de ce nom à côté de lui. Un fichier qui porte le nom du volume, comme le script de Network Software Installer 1.5.1, prendrait le nom de ce sous-dossier ; la clé `rename` lui en donne un autre. Les fichiers copiés gardent leurs dates et leurs informations du Finder, que vérifie un script.
+Un dossier de la clé `folders` est vide, ou contient le volume d'une image disque : image HFS brute (`.img`, `.dsk`), image Disk Copy 4.2, image partitionnée (`.hda`, sa première partition HFS), ou l'une d'elles en MacBinary. MakeInstaller reconnaît le format au contenu du fichier, non à son extension, et refuse une archive, qu'il faut d'abord décompresser. Les fichiers de la racine du volume vont dans le dossier, sans les fichiers Desktop du Finder, et les dossiers du volume vont dans un sous-dossier qui porte le nom du volume. Un autre installeur fonctionne ainsi depuis le dossier : l'Installer d'Apple cherche ses sources sur un disque de ce nom, ou dans un dossier de ce nom à côté de lui. Un fichier qui porte le nom du volume, comme le script de Network Software Installer 1.5.1, prendrait le nom de ce sous-dossier. La clé `renamed-files` donne un autre nom à un fichier de la racine du volume : `from` est son nom sur le volume, `name` son nom dans le dossier, comme `name` désigne partout dans le kit le nom sur le disque. Seuls ces fichiers peuvent être renommés : ce qui se trouve dans le sous-dossier est cherché par son chemin, par le script copié avec lui. Les fichiers copiés gardent leurs dates et leurs informations du Finder, que vérifie un script.
 
 La clé `icons` range les icônes de la racine, de haut en bas et de gauche à droite, et chaque élément de la racine doit y figurer. Ces noms sont ceux du disque : l'Installer garde le nom de son en-tête MacBinary, « Installer » pour celui d'Apple, quel que soit le nom du fichier passé à `--installer`, et le script prend le nom de son fichier sans l'extension `.bin`. Les fenêtres s'ouvrent par icône, à la taille de leurs rangées. Les fichiers des paquets sont rangés par trois dans leur dossier ; dans un dossier rempli depuis une image, l'Installer, le script et le Read Me viennent en premier, et le sous-dossier des sources en dernier.
 

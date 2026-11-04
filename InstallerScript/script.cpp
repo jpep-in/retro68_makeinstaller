@@ -419,7 +419,7 @@ private:
     std::string present(const KitFile& f) { return "kProbe" + std::to_string(probe(f)) + "Present"; }
 
     // The conditions under which requirement K is not met on the target disk:
-    // there is a System, older than its before-system bound if it has one,
+    // there is a System, older than its when-system-before bound if it has one,
     // and the file is missing or older.
     std::vector<std::string> requirementMissing(std::size_t k) const
     {
@@ -1047,8 +1047,8 @@ private:
              "   leaves out share one message, after the packages' lines; when every\n"
              "   package needs a System, a disk without one gets the volume error.\n"
              "   A desk accessory's package is the one for System 7 on a target with\n"
-             "   System 7 or later, else the one for System 6. With an easy-install\n"
-             "   bundle, only its packages, after its description. */\n";
+             "   System 7 or later, else the one for System 6. With an\n"
+             "   easy-install-bundle, only its packages, after its easy-install-text. */\n";
         std::vector<std::vector<int>> easy;
         // A System too old for the kit, or a requirement not met: its message alone, and no package.
         if (kit.minSystemVersion)

@@ -102,7 +102,7 @@ struct KitDocument {
 struct KitDiskFolder {
     std::string name;                          // MacRoman
     std::string source;                        // the image, empty for an empty folder; looked for as a file's source
-    std::map<std::string, std::string> rename; // MacRoman: name at the root of the volume, name in the folder
+    std::map<std::string, std::string> rename; // renamed-files, MacRoman: name on the volume, name in the folder
     Place place;
 };
 

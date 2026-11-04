@@ -69,7 +69,7 @@ std::vector<KitFile> kitFiles(const std::string& file, const YAML::Node& list)
     std::vector<KitFile> files;
     for (const YAML::Node& entry : list)
         files.push_back({macRoman(file, entry["name"]), entry["source"] ? entry["source"].as<std::string>() : "",
-                         entry["folder"].as<std::string>(), optional(file, entry["path"]), placeOf(file, entry),
+                         entry["folder"].as<std::string>(), optional(file, entry["subfolder"]), placeOf(file, entry),
                          optional(file, entry["label"])});
     return files;
 }
@@ -88,10 +88,10 @@ std::vector<KitResource> kitResources(const std::string& file, const YAML::Node&
         r.id = static_cast<std::int16_t>(entry["id"].as<int>());
         r.name = optional(file, entry["name"]);
         r.source = entry["source"].as<std::string>();
-        r.version = entry["version"].as<std::string>();
-        r.byName = entry["by-name"] && entry["by-name"].as<bool>();
+        r.version = entry["version-at"].as<std::string>();
+        r.byName = entry["replace-by-name"] && entry["replace-by-name"].as<bool>();
         if (r.byName && r.name.empty())
-            throw Error(where(r.place) + "by-name needs the resource's name");
+            throw Error(where(r.place) + "replace-by-name needs the resource's name");
         resources.push_back(r);
     }
     return resources;
@@ -149,8 +149,8 @@ KitAbout kitAbout(const std::string& file, const YAML::Node& about)
         a.version = versVersion(about["version"].as<std::string>());
     if (about["date"])
         a.date = macDate(file, about["date"]);
-    if (about["memory"])
-        a.memory = about["memory"].as<std::uint32_t>() * 1024;
+    if (about["memory-kb"])
+        a.memory = about["memory-kb"].as<std::uint32_t>() * 1024;
     if (const YAML::Node icon = about["icon"]) {
         a.iconSource = icon["source"].as<std::string>();
         a.iconID = static_cast<std::int16_t>(icon["id"].as<int>());
@@ -208,8 +208,8 @@ Kit loadKit(const std::string& path)
     for (const YAML::Node& p : doc["packages"]) {
         KitPackage package;
         package.name = macRoman(path, p["name"]);
-        package.description = optional(path, p["description"]);
-        package.listed = !p["description"] || !package.description.empty();
+        package.description = optional(path, p["easy-install-text"]);
+        package.listed = !p["easy-install-text"] || !package.description.empty();
         package.about = kitAbout(path, p["about"]);
         package.restart = p["restart"] && p["restart"].as<bool>();
         package.files = kitFiles(path, p["files"]);
@@ -231,7 +231,7 @@ Kit loadKit(const std::string& path)
     for (const YAML::Node& b : doc["bundles"]) {
         KitBundle bundle;
         bundle.name = macRoman(path, b["name"]);
-        bundle.description = optional(path, b["description"]);
+        bundle.description = optional(path, b["easy-install-text"]);
         bundle.about = kitAbout(path, b["about"]);
         bundle.place = placeOf(path, b);
         if (!listed.insert(bundle.name).second)
@@ -251,15 +251,15 @@ Kit loadKit(const std::string& path)
     for (const YAML::Node& r : doc["requires"]) {
         KitRequirement requirement;
         requirement.place = placeOf(path, r);
-        requirement.file = {macRoman(path, r["name"]), "", r["folder"].as<std::string>(), optional(path, r["path"]),
+        requirement.file = {macRoman(path, r["name"]), "", r["folder"].as<std::string>(), optional(path, r["subfolder"]),
                             requirement.place, ""};
-        requirement.version = versVersion(r["version"].as<std::string>());
-        if (r["before-system"])
-            requirement.beforeSystem = versVersion(r["before-system"].as<std::string>());
+        requirement.version = versVersion(r["min-version"].as<std::string>());
+        if (r["when-system-before"])
+            requirement.beforeSystem = versVersion(r["when-system-before"].as<std::string>());
         requirement.message = macRoman(path, r["message"]);
         kit.requirements.push_back(requirement);
     }
-    if (const YAML::Node easy = doc["easy-install"]) {
+    if (const YAML::Node easy = doc["easy-install-bundle"]) {
         const std::string name = macRoman(path, easy);
         for (std::size_t k = 0; k < kit.bundles.size(); ++k)
             if (kit.bundles[k].name == name)
@@ -274,8 +274,10 @@ Kit loadKit(const std::string& path)
             kit.disk.documents.push_back({macRoman(path, d["name"]), d["source"].as<std::string>(), placeOf(path, d)});
         for (const YAML::Node& f : disk["folders"]) {
             KitDiskFolder folder{macRoman(path, f["name"]), f["source"] ? f["source"].as<std::string>() : "", {}, placeOf(path, f)};
-            for (const auto& entry : f["rename"])
-                folder.rename[macRoman(path, entry.first)] = macRoman(path, entry.second);
+            for (const YAML::Node& r : f["renamed-files"])
+                if (!folder.rename.emplace(macRoman(path, r["from"]), macRoman(path, r["name"])).second)
+                    throw Error(where(placeOf(path, r)) + "renamed-files: \"" + r["from"].as<std::string>()
+                                + "\" is renamed twice");
             kit.disk.folders.push_back(folder);
         }
         for (const YAML::Node& row : disk["icons"]) {

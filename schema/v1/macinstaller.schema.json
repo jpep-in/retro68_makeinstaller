@@ -37,7 +37,7 @@
       }
     },
     "packages": {
-      "description": "Items of the Custom Install list. Easy Install installs every package whose files are absent or older on the target disk, or only those of the easy-install bundle.",
+      "description": "Items of the Custom Install list. Easy Install installs every package whose files are absent or older on the target disk, or only those of the easy-install-bundle.",
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/definitions/package" }
@@ -52,7 +52,7 @@
       "type": "array",
       "items": { "$ref": "#/definitions/requirement" }
     },
-    "easy-install": {
+    "easy-install-bundle": {
       "description": "Name of the bundle that Easy Install installs. Without it, Easy Install installs every package.",
       "type": "string",
       "minLength": 1
@@ -97,11 +97,25 @@
                 "type": "string",
                 "minLength": 1
               },
-              "rename": {
-                "description": "New names of files at the root of the volume, by their name on the volume: a file named after the volume, such as an installer script, must be renamed, since the subfolder takes that name.",
-                "type": "object",
-                "minProperties": 1,
-                "additionalProperties": { "$ref": "#/definitions/macName" }
+              "renamed-files": {
+                "description": "Files at the root of the volume given another name in the folder. A file named after the volume, such as an installer script, must be renamed, since the subfolder takes that name. Only these files can be renamed: what lies in the subfolder is looked for by its path, by the script copied with it.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["from", "name"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "description": "Name of the file at the root of the volume.",
+                      "$ref": "#/definitions/macName"
+                    },
+                    "name": {
+                      "description": "Name of the file in the folder of the distribution disk.",
+                      "$ref": "#/definitions/macName"
+                    }
+                  }
+                }
               }
             }
           }
@@ -131,8 +145,8 @@
           "minLength": 1,
           "maxLength": 63
         },
-        "description": {
-          "description": "Text shown first in the Easy Install window when this is the easy-install bundle. The Installer leaves out a later text that the window already holds, line end included: do not end it with the description of one of its packages.",
+        "easy-install-text": {
+          "description": "Text shown first in the Easy Install window when this is the easy-install-bundle. The Installer leaves out a later text that the window already holds, line end included: do not end it with the easy-install-text of one of its packages.",
           "type": "string"
         },
         "about": { "$ref": "#/definitions/about" },
@@ -146,19 +160,19 @@
     },
     "requirement": {
       "type": "object",
-      "required": ["name", "folder", "version", "message"],
+      "required": ["name", "folder", "min-version", "message"],
       "additionalProperties": false,
       "properties": {
         "name": { "$ref": "#/definitions/macName" },
         "folder": { "$ref": "#/definitions/folder" },
-        "path": { "$ref": "#/definitions/path" },
-        "version": {
+        "subfolder": { "$ref": "#/definitions/subfolder" },
+        "min-version": {
           "description": "Oldest version of the file that will do, as in its 'vers' 1 resource: \"58.0\".",
           "type": "string",
           "pattern": "^[0-9]{1,2}(\\.[0-9]){0,2}$"
         },
-        "before-system": {
-          "description": "Checked only on a target whose System is older than this version: \"7.0\".",
+        "when-system-before": {
+          "description": "The requirement holds only on a target whose System is older than this version: \"7.0\".",
           "type": "string",
           "pattern": "^[0-9]{1,2}\\.[0-9](\\.[0-9])?$"
         },
@@ -191,7 +205,7 @@
           "type": "string",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
         },
-        "memory": {
+        "memory-kb": {
           "description": "Memory the package needs, in KB.",
           "type": "integer",
           "minimum": 1,
@@ -220,7 +234,7 @@
           "minLength": 1,
           "maxLength": 63
         },
-        "description": {
+        "easy-install-text": {
           "description": "Line of the Easy Install window when this package is to be installed, such as \"• MacTCP version 2.0.6\". An empty text adds no line, for a package that another one's line covers; without it, the package's name. The window shows about six lines, then \"and other software.\"",
           "type": "string"
         },
@@ -245,7 +259,7 @@
             "properties": {
               "name": { "$ref": "#/definitions/macName" },
               "folder": { "$ref": "#/definitions/folder" },
-              "path": { "$ref": "#/definitions/path" },
+              "subfolder": { "$ref": "#/definitions/subfolder" },
               "label": {
                 "description": "What the file stands for in the message, such as \"Open Transport\" for \"Open Transport Library\". Without it, the file's name.",
                 "type": "string",
@@ -268,7 +282,7 @@
     },
     "resource": {
       "type": "object",
-      "required": ["type", "id", "source", "version"],
+      "required": ["type", "id", "source", "version-at"],
       "additionalProperties": false,
       "properties": {
         "type": {
@@ -293,12 +307,12 @@
           "type": "string",
           "minLength": 1
         },
-        "version": {
+        "version-at": {
           "description": "Where the resource holds its version, four bytes as in a 'vers' resource: after-driver-name, after the name of a 'DRVR', at the next even offset; in-header, at offset 8 of a code resource whose word at offset 6 is 8, as in AppleTalk.",
           "enum": ["after-driver-name", "in-header"]
         },
-        "by-name": {
-          "description": "The installed resource is the one of this name, whatever its ID: it is removed before the copy, as driver installers do. Needs a name.",
+        "replace-by-name": {
+          "description": "The installed resource replaces the one of this name, whatever its ID: that one is removed before the copy, as driver installers do. Needs a name.",
           "type": "boolean",
           "default": false
         }
@@ -316,7 +330,7 @@
           "minLength": 1
         },
         "folder": { "$ref": "#/definitions/folder" },
-        "path": { "$ref": "#/definitions/path" }
+        "subfolder": { "$ref": "#/definitions/subfolder" }
       }
     },
     "removal": {
@@ -326,7 +340,7 @@
       "properties": {
         "name": { "$ref": "#/definitions/macName" },
         "folder": { "$ref": "#/definitions/folder" },
-        "path": { "$ref": "#/definitions/path" }
+        "subfolder": { "$ref": "#/definitions/subfolder" }
       }
     },
     "macName": {
@@ -335,21 +349,19 @@
       "pattern": "^[^:]{1,31}$"
     },
     "folder": {
-      "description": "Where the file goes. The Installer finds the System Folder of the target and its special folders by itself, under the names that System gives them, and creates the missing ones; on a target with System 6 it puts them all in the System Folder. A package with a file anywhere but target-disk is left out, with a message, on a target disk without a System. A desk accessory file (one 'DRVR' named with a null byte first) in apple-menu-items goes there from System 7 on, and into the System file before, with the resources it owns; it must be alone in its package. InstallerScript does not support application and fonts yet.",
+      "description": "Where the file goes. The Installer finds the System Folder of the target and its special folders by itself, under the names that System gives them, and creates the missing ones; on a target with System 6 it puts them all in the System Folder. A package with a file anywhere but target-disk is left out, with a message, on a target disk without a System. A desk accessory file (one 'DRVR' named with a null byte first) in apple-menu-items goes there from System 7 on, and into the System file before, with the resources it owns; it must be alone in its package.",
       "type": "string",
       "enum": [
         "target-disk",
-        "application",
         "system-folder",
         "extensions",
         "control-panels",
         "preferences",
         "apple-menu-items",
-        "startup-items",
-        "fonts"
+        "startup-items"
       ]
     },
-    "path": {
+    "subfolder": {
       "description": "Folders inside the chosen folder, separated by colons, created if missing: \"Mon Application:Plug-ins\".",
       "type": "string",
       "pattern": "^[^:]{1,31}(:[^:]{1,31})*$"

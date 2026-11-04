@@ -288,7 +288,7 @@ disk:
   folders:
     - name: Copy
       source: SOURCE
-      rename: { Other Installer: Other Script }
+      renamed-files: [{ from: Other Installer, name: Other Script }]
   icons: [[Installer, Filled Script, Payload], [Copy]]
 """
 FILLED = kit(FILLED_KIT.replace("SOURCE", "other.dsk"), "filled.yaml")
@@ -318,9 +318,13 @@ check("other.hda" in depfile and "Installer.bin" in depfile and "Payload.bin" in
       f"the depfile names the image, the Installer and the sources: {depfile}")
 
 dsk = FILLED_KIT.replace("SOURCE", "other.dsk")
-for source, message in ((dsk.replace("      rename: { Other Installer: Other Script }\n", ""), "bears the volume's name"),
-                        (dsk.replace("Other Installer: Other Script", "Other Installer: Other Script, Nobody: X"),
-                         "no file at the root"),
+for source, message in ((dsk.replace("      renamed-files: [{ from: Other Installer, name: Other Script }]\n", ""), "bears the volume's name"),
+                        (dsk.replace("name: Other Script }]", "name: Other Script }, { from: Nobody, name: X }]"),
+                         "names no file at the root"),
+                        (dsk.replace("name: Other Script }]", "name: Other Script }, { from: Other Files, name: X }]"),
+                         "is a folder of other.dsk: what it holds is looked for by its path"),
+                        (dsk.replace("name: Other Script }]", "name: Other Script }, { from: Other Installer, name: X }]"),
+                         "is renamed twice"),
                         (FILLED_KIT.replace("SOURCE", "Payload.bin"), "not an HFS disk image")):
     bad = kit(source, "bad-filled.yaml")
     result = run(maker, bad, "--installer", f"{work}/Installer.bin", "--script", f"{work}/Filled Script.bin",

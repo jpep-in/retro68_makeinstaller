@@ -61,14 +61,14 @@ result = installer_script("""\
 name: Test Kit
 packages:
   - name: Payload
-    description: Payload 2.0
+    easy-install-text: Payload 2.0
     about:
       text: |
         Payload 2.0, for the test.
         Café: a second line.
       version: 2.0.1
       date: 2026-11-01
-      memory: 512
+      memory-kb: 512
       icon: { source: Icons.bin, id: 128 }
     files:
       - { name: Payload, source: Payload.bin, folder: target-disk }
@@ -77,7 +77,7 @@ packages:
   - name: Notes
     restart: true
     files:
-      - { name: Notes, source: Notes.bin, folder: control-panels, path: Sub Folder }
+      - { name: Notes, source: Notes.bin, folder: control-panels, subfolder: Sub Folder }
 """)
 check(result.returncode == 0, f"kit accepted: {result.stderr}")
 check("Notes.bin has no 'vers' 1 resource" in result.stderr, "warning for a source without 'vers'")
@@ -145,14 +145,14 @@ for i, clauses in rules.items():
 
 ABOUT = "files: [{ name: A, source: Payload.bin, folder: target-disk }]\n    "
 for what, kit, message in [
-    ("application folder", "files: [{ name: A, source: Payload.bin, folder: application }]", "not supported yet"),
+    ("application folder", "files: [{ name: A, source: Payload.bin, folder: application }]", "Failed to match against any enum values"),
     ("missing source", "files: [{ name: A, source: Absent.bin, folder: target-disk }]", "Absent.bin: not found in"),
     ("same target twice", "files: [{ name: A, source: Payload.bin, folder: target-disk },"
                           " { name: a, source: Payload.bin, folder: target-disk }]", "already installed"),
     ("same name on the distribution disk", "files: [{ name: A, source: Payload.bin, folder: target-disk },"
                                            " { name: a, source: Notes.bin, folder: extensions }]",
      "Notes.bin and Payload.bin would both be"),
-    ("empty package", "description: nothing", "installs nothing"),
+    ("empty package", "easy-install-text: nothing", "installs nothing"),
     ("day that does not exist", ABOUT + "about: { text: T, date: 2026-02-29 }", "2026-02-29: not a day from 1904 to 2039"),
     ("version of three digits", ABOUT + "about: { text: T, version: 100.0 }", "version: Failed to match regex"),
     ("icon absent from its source", ABOUT + "about: { text: T, icon: { source: Icons.bin, id: 129 } }",
@@ -304,10 +304,10 @@ name: Test Kit
 packages:
   - name: Test Driver
     resources:
-      - { type: DRVR, id: 62, name: .MItst, source: Test Resources.bin, version: after-driver-name, by-name: true }
+      - { type: DRVR, id: 62, name: .MItst, source: Test Resources.bin, version-at: after-driver-name, replace-by-name: true }
   - name: Test Header
     resources:
-      - { type: MIhd, id: 128, source: Test Resources.bin, version: in-header }
+      - { type: MIhd, id: 128, source: Test Resources.bin, version-at: in-header }
 """
 result = installer_script(P2)
 check(result.returncode == 0 and "2 resources" in result.stdout, f"P2 kit accepted: {result.stderr}")
@@ -350,18 +350,18 @@ result = subprocess.run([tool, "--check", script], capture_output=True, text=Tru
 check(result.returncode == 0 and not result.stderr, f"the P2 script passes --check: {result.stderr}")
 
 for what, kit, message in [
-    ("resource absent from its source", "{ type: DRVR, id: 61, source: Test Resources.bin, version: in-header }",
+    ("resource absent from its source", "{ type: DRVR, id: 61, source: Test Resources.bin, version-at: in-header }",
      "holds no 'DRVR' 61"),
     ("resource of another name", "{ type: DRVR, id: 62, name: .Other, source: Test Resources.bin,"
-                                 " version: after-driver-name }", "is named \".MItst\", not \".Other\""),
+                                 " version-at: after-driver-name }", "is named \".MItst\", not \".Other\""),
     ("version that cannot be read", "{ type: DRVR, id: 63, name: .Short, source: Test Resources.bin,"
-                                    " version: after-driver-name }", "cannot be read after its name"),
-    ("by name without a name", "{ type: MIhd, id: 128, source: Test Resources.bin, version: in-header,"
-                               " by-name: true }", "by-name needs the resource's name"),
-    ("type of three characters", "{ type: DRV, id: 62, source: Test Resources.bin, version: in-header }",
+                                    " version-at: after-driver-name }", "cannot be read after its name"),
+    ("by name without a name", "{ type: MIhd, id: 128, source: Test Resources.bin, version-at: in-header,"
+                               " replace-by-name: true }", "replace-by-name needs the resource's name"),
+    ("type of three characters", "{ type: DRV, id: 62, source: Test Resources.bin, version-at: in-header }",
      "type: Failed to match regex"),
-    ("same resource twice", "{ type: MIhd, id: 128, source: Test Resources.bin, version: in-header },"
-                            " { type: MIhd, id: 128, source: Test Resources.bin, version: in-header }",
+    ("same resource twice", "{ type: MIhd, id: 128, source: Test Resources.bin, version-at: in-header },"
+                            " { type: MIhd, id: 128, source: Test Resources.bin, version-at: in-header }",
      "'MIhd' 128 is already installed"),
 ]:
     result = installer_script(f"name: Test Kit\npackages:\n  - name: P\n    resources: [{kit}]\n")
@@ -511,7 +511,7 @@ for what, text, message in [
 # written twice, as the desk accessory's package is.
 BUNDLE_KIT = """\
 name: Test Kit
-easy-install: With DA
+easy-install-bundle: With DA
 packages:
   - name: Payload
     files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
@@ -523,7 +523,7 @@ bundles:
   - name: Both
     packages: [Payload, Notes]
   - name: With DA
-    description: Payload and the desk accessory
+    easy-install-text: Payload and the desk accessory
     about: { text: What the bundle holds. }
     packages: [Payload, Text DA]
 """
@@ -558,7 +558,7 @@ for what, change, message in [
     ("bundle named as a package", ("  - name: Both", "  - name: Notes"), "is already the name of a package"),
     ("package twice in a bundle", ("packages: [Payload, Notes]", "packages: [Payload, Payload]"),
      "is already in this bundle"),
-    ("unknown easy-install bundle", ("easy-install: With DA", "easy-install: Other"), 'no bundle is named "Other"'),
+    ("unknown easy-install bundle", ("easy-install-bundle: With DA", "easy-install-bundle: Other"), 'no bundle is named "Other"'),
 ]:
     result = installer_script(BUNDLE_KIT.replace(*change))
     check(result.returncode == 3 and message in result.stderr, f"{what} refused: {result.stderr.strip()}")
@@ -584,7 +584,7 @@ for what, text, message in [
 CONDITION_KIT = """\
 name: Test Kit
 requires:
-  - { name: AppleTalk, folder: system-folder, version: "58.0", before-system: "7.0", message: Run the network installer first. }
+  - { name: AppleTalk, folder: system-folder, min-version: "58.0", when-system-before: "7.0", message: Run the network installer first. }
 packages:
   - name: Payload
     unless-present: [{ name: Open Transport Library, folder: extensions, label: Open Transport }]
@@ -618,7 +618,7 @@ result = subprocess.run([tool, "--check", script], capture_output=True, text=Tru
 check(result.returncode == 0 and not result.stderr, f"the conditions script passes --check: {result.stderr}")
 
 # Two packages that one file leaves out share one message, on the first;
-# an empty description adds no line.
+# an empty easy-install-text adds no line.
 result = installer_script("""\
 name: Test Kit
 packages:
@@ -627,7 +627,7 @@ packages:
     unless-present: [{ name: Open Transport Library, folder: extensions, label: Open Transport }]
     files: [{ name: Payload, source: Payload.bin, folder: target-disk }]
   - name: Two
-    description: ""
+    easy-install-text: ""
     unless-present: [{ name: Open Transport Library, folder: extensions }]
     files: [{ name: Notes, source: Notes.bin, folder: target-disk }]
 """)
