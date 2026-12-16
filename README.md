@@ -2,7 +2,7 @@
 
 [Français](README.fr.md)
 
-Tools for Retro68 that build classic Macintosh installers, for System 6, System 7 and later. InstallerScript writes the script of Apple's Installer from the description of a kit in YAML; MakeInstaller assembles the Installer, the script and the files to install into a disk image; the CMake function `add_installer()` ties both to the build of a project. The development plan is [PLAN.md](PLAN.md), in French. The [technical notes](notes/en/README.md) are available in English and French.
+Tools for [Retro68](https://github.com/autc04/Retro68) that build classic Macintosh installers, for System 6, System 7 and later. InstallerScript writes the script of Apple's Installer from the description of a kit in YAML; MakeInstaller assembles the Installer, the script and the files to install into a disk image; the CMake function `add_installer()` ties both to the build of a project. The development plan is [PLAN.md](PLAN.md), in French. The [technical notes](notes/en/README.md) are available in English and French.
 
 ## Repository content
 
