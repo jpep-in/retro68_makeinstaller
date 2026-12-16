@@ -2,7 +2,7 @@
 
 [Français](../10-contrat-a0-meme-version-et-sans-vers.md) · [All notes](README.md)
 
-Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), launched by [snow-install.sh](../../prototypes/install-test/snow-install.sh); 4 MB Macintosh Plus ROM `4D1F8172`, System 6.0.8 in English ("System 6.0.8" volume); French Installer 4.0.3 (System 7.5) from the test collection. Status: executed on the host and in emulation; nothing was tested on hardware. Date: 31 Oct 2026. Step A0 of [PLAN.md](../../PLAN.md).
+Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), launched by [snow-install.sh](../../prototypes/install-test/snow-install.sh); 4 MB Macintosh Plus ROM `4D1F8172`, System 6.0.8 in English ("System 6.0.8" volume); French Installer 4.0.3 (System 7.5) from the test collection. Status: executed on the host and in emulation; nothing was tested on hardware. Date: 31 Oct 2026. Step A0 of [ROADMAP.md](../../ROADMAP.md).
 
 ## Purpose
 

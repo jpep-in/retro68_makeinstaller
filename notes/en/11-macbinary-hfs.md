@@ -2,7 +2,7 @@
 
 [Français](../11-couche-fichier-macbinary-hfs.md) · [All notes](README.md)
 
-Host: macOS, Apple clang 17.0.0, CMake 4.3.3, libhfs from the Retro68 toolchain built from the `83b9c8d2c5` revision. Status: compiled and executed on the host; nothing was tested in emulation or on hardware. Date: October 31, 2026. Step A3 of [PLAN.md](../../PLAN.md).
+Host: macOS, Apple clang 17.0.0, CMake 4.3.3, libhfs from the Retro68 toolchain built from the `83b9c8d2c5` revision. Status: compiled and executed on the host; nothing was tested in emulation or on hardware. Date: October 31, 2026. Step A3 of [ROADMAP.md](../../ROADMAP.md).
 
 ## Purpose
 

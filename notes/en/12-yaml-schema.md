@@ -2,7 +2,7 @@
 
 [Français](../12-kit-yaml-et-schema.md) · [All notes](README.md)
 
-Host: macOS, CLion 2025.3.1; Apple clang 17.0.0, CMake 4.3.3; yaml-cpp 0.9.0 and valijson 1.1.3 installed by Homebrew. Status: compiled and executed on the host; the user tested completion in CLion. Date: 31 Oct 2026. Step A4 of [PLAN.md](../../PLAN.md), first part.
+Host: macOS, CLion 2025.3.1; Apple clang 17.0.0, CMake 4.3.3; yaml-cpp 0.9.0 and valijson 1.1.3 installed by Homebrew. Status: compiled and executed on the host; the user tested completion in CLion. Date: 31 Oct 2026. Step A4 of [ROADMAP.md](../../ROADMAP.md), first part.
 
 ## Purpose
 

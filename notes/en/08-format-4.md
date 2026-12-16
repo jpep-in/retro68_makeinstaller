@@ -2,7 +2,7 @@
 
 [Français](../08-format-4-et-comparaison-par-version.md) · [All notes](README.md)
 
-Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), Macintosh Plus with 4 MB, ROM `4D1F8172`, System 6.0.8 in English ("System 6.0.8" volume), French Installer 4.0.3 (System 7.5) from the test collection. Status: executed on the host and in emulation; nothing has been tested on hardware. Date: 31 October 2026. Step A1-4x of [PLAN.md](../../PLAN.md).
+Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), Macintosh Plus with 4 MB, ROM `4D1F8172`, System 6.0.8 in English ("System 6.0.8" volume), French Installer 4.0.3 (System 7.5) from the test collection. Status: executed on the host and in emulation; nothing has been tested on hardware. Date: 31 October 2026. Step A1-4x of [ROADMAP.md](../../ROADMAP.md).
 
 ## Purpose
 

@@ -2,7 +2,15 @@
 
 [English](README.md)
 
-Outillage pour [Retro68](https://github.com/autc04/Retro68) qui produit des installeurs Macintosh classiques, pour System 6, System 7 et plus récent. InstallerScript écrit le script de l'Installer d'Apple à partir de la description d'un kit en YAML ; MakeInstaller assemble l'Installer, le script et les fichiers à installer dans une image disque ; la fonction CMake `add_installer()` relie les deux à la construction d'un projet. Le plan de développement est [PLAN.md](PLAN.md). Les [notes techniques](notes/README.md) sont disponibles en français et en anglais.
+[Retro68](https://github.com/autc04/Retro68) permet de construire des applications pour Macintosh classique. Avec ce projet, vous décrivez leur installation dans un kit YAML pour System 6, System 7 et les versions ultérieures.
+
+`InstallerScript` génère le script de l’Installer d’Apple. `MakeInstaller` assemble l’Installer, le script et les fichiers dans une image disque. La fonction CMake `add_installer()` intègre ces deux étapes à la construction du projet.
+
+![Installation standard de Hello 1.0 avec l’Installer français sur un Macintosh Plus](notes/captures/15-hello-installer-fr.png)
+
+[L’exemple Hello](examples/hello/) dans l’Installer 4.0.3 français sous System 6.0.8, en émulation avec Snow. [Déroulement de l’essai](notes/15-add-installer-et-exemple.md).
+
+[Guide du développeur](#guide-du-développeur) · [Notes techniques](notes/README.md) · [Feuille de route](ROADMAP.md) · [Plan technique](PLAN.md)
 
 ## Contenu du dépôt
 
@@ -270,4 +278,8 @@ endif()
 
 Un installeur se vérifie en lançant l'Installer depuis le Finder, avec le disque de distribution attaché à côté du disque cible. Le banc de [prototypes/install-test](prototypes/install-test/) automatise cet essai sous Snow ; sa méthode est décrite dans les notes 07 à 10. Le disque cible ne doit être relu qu'après son démontage ou l'extinction du Macintosh, car ses dernières écritures peuvent rester dans le cache du volume. Lorsqu'un paquet dépend de la présence d'Open Transport, l'essai porte aussi sur une cible qui en est munie.
 
-Aucun binaire d'Apple n'est destiné à être publié : l'Installer est fourni par l'utilisateur.
+## Licence
+
+Le code et la documentation du projet sont publiés sous [GNU GPL version 3 ou ultérieure](LICENSE) (`GPL-3.0-or-later`).
+
+Vous fournissez l’Installer d’Apple. Le [registre de provenance](PROVENANCE.md) précise l’origine des fichiers et des captures.

@@ -2,7 +2,7 @@
 
 [Français](../09-paquets-dialogue-et-invc.md) · [All notes](README.md)
 
-Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision); 4 MB Macintosh Plus, ROM `4D1F8172`, English System 6.0.8 ("System 6.0.8" volume) for most tests; System 6.0.7 on Plus, System 6.0.8 and 7.0.1 on SE/30 for a few; French Installer 4.0.3 (System 7.5) of the corpus; Retro68 GCC 12.2.0 for 68000 code. Status: executed on the host and in emulation; no hardware tests were run. Date: 31 October 2026. Step A2 of [PLAN.md](../../PLAN.md).
+Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision); 4 MB Macintosh Plus, ROM `4D1F8172`, English System 6.0.8 ("System 6.0.8" volume) for most tests; System 6.0.7 on Plus, System 6.0.8 and 7.0.1 on SE/30 for a few; French Installer 4.0.3 (System 7.5) of the corpus; Retro68 GCC 12.2.0 for 68000 code. Status: executed on the host and in emulation; no hardware tests were run. Date: 31 October 2026. Step A2 of [ROADMAP.md](../../ROADMAP.md).
 
 ## Purpose
 

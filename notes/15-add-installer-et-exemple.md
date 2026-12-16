@@ -2,7 +2,7 @@
 
 [English](en/15-add-installer.md) · [Index des notes](README.md)
 
-Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, GNU Make 3.81, Ninja 1.13.1, toolchain Retro68 locale (GCC 12.2.0 m68k, Rez, libhfs, hfsutils). Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), lancé par [snow-install.sh](../prototypes/install-test/snow-install.sh) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais avec son Finder ; Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `60b03af` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; exemple installé et lancé en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026. Étape A6 de [PLAN.md](../PLAN.md).
+Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, GNU Make 3.81, Ninja 1.13.1, toolchain Retro68 locale (GCC 12.2.0 m68k, Rez, libhfs, hfsutils). Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), lancé par [snow-install.sh](../prototypes/install-test/snow-install.sh) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais avec son Finder ; Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `60b03af` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; exemple installé et lancé en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026. Étape A6 de [ROADMAP.md](../ROADMAP.md).
 
 ## Objet
 
@@ -153,8 +153,37 @@ Trois passages préalables ont servi à placer les clics. Au premier, le double-
 - Un seul cas sous Snow, une installation sur une cible vide. Les cas de version, plus ancienne ou plus récente sur la cible, reposent sur les mêmes règles et ont été essayés dans les notes 10, 13 et 14.
 - Plus en System 6.0.8 seulement ; clics à des instants fixes, vérifiés par les captures et la relecture de la cible.
 
+## Hello dans les deux éditions de l’Installer, 17 décembre 2026
+
+L’objectif était de montrer le même kit Hello avant installation dans les éditions française et américaine de l’Installer 4.0.3. Le texte du kit reste en anglais. L’hôte utilisait macOS, Retro68 (GCC 12.2.0 m68k) et la révision `d40d56b` du projet. Le programme `snow-runner` de Mamba a lancé Snow 1.6.0 (`85608d8`) avec un Macintosh Plus de 4 Mo, la ROM `4D1F8172` et System 6.0.8 en anglais.
+
+Exécuter deux fois ces commandes depuis la racine du dépôt, avec les outils de l’hôte construits dans `build`. Pour chaque essai, affecter à `I` le chemin absolu du fichier MacBinary correspondant. Utiliser `TAG=fr` pour l’Installer français de System 7.5 et `TAG=us` pour l’Installer américain du kit Mamba.
+
+```bash
+set -e
+D=$(mktemp -d /private/tmp/"hello-$TAG.XXXXXX")
+cmake -S examples/hello -B "$D/hello" \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/../Retro68-build/toolchain/m68k-apple-macos/cmake/retro68.toolchain.cmake" \
+    -DMAKEINSTALLER_TOOLS="$PWD/build" \
+    -DAPPLE_INSTALLER="$I" \
+    -DMAKEINSTALLER_DRIVER_FROM="/Applications/Mini vMac/boot608.hda" \
+    -DMAKEINSTALLER_STRICT=ON
+cmake --build "$D/hello"
+python3 -I -c 'import importlib.util as u, sys
+s = u.spec_from_file_location("a2", "prototypes/install-test/mkkit-a2.py"); a2 = u.module_from_spec(s); s.loader.exec_module(a2)
+a2.write_target(sys.argv[1], [])' "$D"
+env DIST="$D/hello/HelloKit.hda" SECONDS_RUN=65 bash prototypes/install-test/snow-install.sh "$D" "$I" "$TAG" \
+    --double-click 471,180,42000 --double-click 258,148,55000 \
+    --screenshot-at 100000 --click 245,285,105000 --screenshot-at 112000
+```
+
+Les deux constructions, la préparation des cibles et les deux exécutions en émulation ont rendu le code 0. À 100 secondes de temps émulé, [l’édition française](captures/15-hello-installer-fr.png) affiche « Installation standard » et [l’édition américaine](captures/15-hello-installer-en.png) affiche « Easy Install », comme attendu. Ces deux captures illustrent les README.
+
+Au démarrage des deux essais, Snow a signalé `Illegal instruction at PC $00400594`. La cause n’a pas été étudiée. Les essais se sont arrêtés avant tout clic sur Installer, sans relecture des cibles ni essai sur matériel.
+
 ## Révisions
 
 | Date | Révision |
 | --- | --- |
 | 1er novembre 2026 | Rédaction. |
+| 17 décembre 2026 | Captures de Hello avec les éditions française et américaine de l’Installer 4.0.3. |

@@ -2,7 +2,7 @@
 
 [Français](../15-add-installer-et-exemple.md) · [All notes](README.md)
 
-Host: macOS, Apple clang 17.0.0, CMake 4.3.3, GNU Make 3.81, Ninja 1.13.1, local Retro68 toolchain (GCC 12.2.0 m68k, Rez, libhfs, hfsutils). Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), launched by [snow-install.sh](../../prototypes/install-test/snow-install.sh); 4 MB Macintosh Plus, ROM `4D1F8172`, English System 6.0.8 with its Finder; French Installer 4.0.3 (System 7.5) from the user’s collection. Project revision: `60b03af` and the changes described in this note. Status: compiled and executed on the host; example installed and launched in emulation; no hardware tests were run. Date: 1 November 2026. Step A6 of [PLAN.md](../../PLAN.md).
+Host: macOS, Apple clang 17.0.0, CMake 4.3.3, GNU Make 3.81, Ninja 1.13.1, local Retro68 toolchain (GCC 12.2.0 m68k, Rez, libhfs, hfsutils). Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), launched by [snow-install.sh](../../prototypes/install-test/snow-install.sh); 4 MB Macintosh Plus, ROM `4D1F8172`, English System 6.0.8 with its Finder; French Installer 4.0.3 (System 7.5) from the user’s collection. Project revision: `60b03af` and the changes described in this note. Status: compiled and executed on the host; example installed and launched in emulation; no hardware tests were run. Date: 1 November 2026. Step A6 of [ROADMAP.md](../../ROADMAP.md).
 
 ## Purpose
 
@@ -153,8 +153,37 @@ Three preliminary runs established the click coordinates. On the first run, doub
 - Only one case on Snow, one installation on an empty target. Version cases, older or more recent on the target, are based on the same rules and were tested in notes 10, 13 and 14.
 - Plus in System 6.0.8 only; clicks at fixed moments, verified by captures and rereading of the target.
 
+## Hello in both editions of the Installer, 17 December 2026
+
+The aim was to capture the same Hello kit in the French and US editions of Installer 4.0.3 before installation. The kit text stays in English. The host was macOS with Retro68 (m68k GCC 12.2.0) and project revision `d40d56b`. Mamba’s `snow-runner` ran Snow 1.6.0 (`85608d8`) with a 4 MB Macintosh Plus, ROM `4D1F8172` and US System 6.0.8.
+
+Run the commands below twice from the repository root with the host tools built in `build`. Set `I` to the absolute path of the corresponding MacBinary file for each run. Use `TAG=fr` for the French Installer from System 7.5 and `TAG=us` for the US Installer from the Mamba kit.
+
+```bash
+set -e
+D=$(mktemp -d /private/tmp/"hello-$TAG.XXXXXX")
+cmake -S examples/hello -B "$D/hello" \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/../Retro68-build/toolchain/m68k-apple-macos/cmake/retro68.toolchain.cmake" \
+    -DMAKEINSTALLER_TOOLS="$PWD/build" \
+    -DAPPLE_INSTALLER="$I" \
+    -DMAKEINSTALLER_DRIVER_FROM="/Applications/Mini vMac/boot608.hda" \
+    -DMAKEINSTALLER_STRICT=ON
+cmake --build "$D/hello"
+python3 -I -c 'import importlib.util as u, sys
+s = u.spec_from_file_location("a2", "prototypes/install-test/mkkit-a2.py"); a2 = u.module_from_spec(s); s.loader.exec_module(a2)
+a2.write_target(sys.argv[1], [])' "$D"
+env DIST="$D/hello/HelloKit.hda" SECONDS_RUN=65 bash prototypes/install-test/snow-install.sh "$D" "$I" "$TAG" \
+    --double-click 471,180,42000 --double-click 258,148,55000 \
+    --screenshot-at 100000 --click 245,285,105000 --screenshot-at 112000
+```
+
+Both builds, target preparation and both emulation runs exited with status 0. At 100 seconds of emulated time, the [French edition](../captures/15-hello-installer-fr.png) showed “Installation standard” and the [US edition](../captures/15-hello-installer-en.png) showed “Easy Install”, as expected. These are the screenshots used in the two READMEs.
+
+Snow logged `Illegal instruction at PC $00400594` at startup in both runs. The cause was not investigated. Both runs stopped before clicking Install. No target was read back and no physical Macintosh was tested.
+
 ## Revisions
 
 | Date | Revision |
 | --- | --- |
 | 1 November 2026 | Initial draft. |
+| 17 December 2026 | Captured Hello in the French and US editions of Installer 4.0.3. |

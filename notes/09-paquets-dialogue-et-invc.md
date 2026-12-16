@@ -2,7 +2,7 @@
 
 [English](en/09-packages-and-invc.md) · [Index des notes](README.md)
 
-Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (volume « System 6.0.8 ») pour la plupart des essais ; System 6.0.7 sur Plus, System 6.0.8 et 7.0.1 sur SE/30 pour quelques-uns ; Installer 4.0.3 français (System 7.5) du corpus ; Retro68 GCC 12.2.0 pour le code 68000. Statut : exécuté sur l'hôte et en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A2 de [PLAN.md](../PLAN.md).
+Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (volume « System 6.0.8 ») pour la plupart des essais ; System 6.0.7 sur Plus, System 6.0.8 et 7.0.1 sur SE/30 pour quelques-uns ; Installer 4.0.3 français (System 7.5) du corpus ; Retro68 GCC 12.2.0 pour le code 68000. Statut : exécuté sur l'hôte et en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A2 de [ROADMAP.md](../ROADMAP.md).
 
 ## Objet
 

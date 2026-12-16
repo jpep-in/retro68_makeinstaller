@@ -2,7 +2,15 @@
 
 [Français](README.fr.md)
 
-Tools for [Retro68](https://github.com/autc04/Retro68) that build classic Macintosh installers, for System 6, System 7 and later. InstallerScript writes the script of Apple's Installer from the description of a kit in YAML; MakeInstaller assembles the Installer, the script and the files to install into a disk image; the CMake function `add_installer()` ties both to the build of a project. The development plan is [PLAN.md](PLAN.md), in French. The [technical notes](notes/en/README.md) are available in English and French.
+Build classic Macintosh installers for [Retro68](https://github.com/autc04/Retro68) applications on System 6, System 7 and later. Describe what to install in a YAML kit.
+
+`InstallerScript` generates the script for Apple’s Installer. `MakeInstaller` packages the Installer, script and files into a disk image. The CMake function `add_installer()` integrates both steps into your build.
+
+![Easy Install for Hello 1.0 in the US Installer on a Macintosh Plus](notes/captures/15-hello-installer-en.png)
+
+[The Hello example](examples/hello/) in the US edition of Installer 4.0.3 on System 6.0.8, emulated in Snow. [Test procedure](notes/en/15-add-installer.md).
+
+[Developer guide](#developer-guide) · [Technical notes](notes/en/README.md) · [Roadmap](ROADMAP.md) and [technical plan](PLAN.md) (both in French)
 
 ## Repository content
 
@@ -270,4 +278,8 @@ endif()
 
 An installer is checked by opening the Installer from the Finder, with the distribution disk attached beside the target disk. The bench in [prototypes/install-test](prototypes/install-test/) automates this trial under Snow; its method is described in notes 07 to 10. The target disk must be read back only after it is unmounted or the Macintosh is shut down, because its last writes may stay in the volume's cache. When a package depends on the presence of Open Transport, the trial also covers a target that has it.
 
-No Apple binary is meant to be published: the Installer is supplied by the user.
+## License
+
+The project’s code and documentation are licensed under the [GNU GPL version 3 or later](LICENSE) (`GPL-3.0-or-later`).
+
+You supply Apple’s Installer. The [provenance register](PROVENANCE.md) (in French) documents the sources of the files and screenshots.

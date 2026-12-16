@@ -2,7 +2,7 @@
 
 [English](en/11-macbinary-hfs.md) · [Index des notes](README.md)
 
-Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, libhfs de la toolchain Retro68 construite depuis la révision `83b9c8d2c5`. Statut : compilé et exécuté sur l'hôte ; rien n'a été essayé sous émulation ni sur matériel. Date : 31 octobre 2026. Étape A3 de [PLAN.md](../PLAN.md).
+Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, libhfs de la toolchain Retro68 construite depuis la révision `83b9c8d2c5`. Statut : compilé et exécuté sur l'hôte ; rien n'a été essayé sous émulation ni sur matériel. Date : 31 octobre 2026. Étape A3 de [ROADMAP.md](../ROADMAP.md).
 
 ## Objet
 

@@ -2,7 +2,7 @@
 
 [Français](../14-disque-de-distribution.md) · [All notes](README.md)
 
-Host: macOS, Apple clang 17.0.0, CMake 4.3.3, local Retro68 toolchain (Rez, libhfs, hfsutils). Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), launched by [snow-install.sh](../../prototypes/install-test/snow-install.sh); 4 MB Macintosh Plus, ROM `4D1F8172`, English System 6.0.8 with its Finder; French Installer 4.0.3 (System 7.5) from the user’s collection. Project revision: `d2d320e` and the changes described in this note. Status: compiled and executed on the host; generated disks tested in emulation; no hardware tests were run. Date: 31 October 2026. Step A5 of [PLAN.md](../../PLAN.md).
+Host: macOS, Apple clang 17.0.0, CMake 4.3.3, local Retro68 toolchain (Rez, libhfs, hfsutils). Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), launched by [snow-install.sh](../../prototypes/install-test/snow-install.sh); 4 MB Macintosh Plus, ROM `4D1F8172`, English System 6.0.8 with its Finder; French Installer 4.0.3 (System 7.5) from the user’s collection. Project revision: `d2d320e` and the changes described in this note. Status: compiled and executed on the host; generated disks tested in emulation; no hardware tests were run. Date: 31 October 2026. Step A5 of [ROADMAP.md](../../ROADMAP.md).
 
 ## Purpose
 

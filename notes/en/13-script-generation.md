@@ -2,7 +2,7 @@
 
 [Français](../13-generation-du-script.md) · [All notes](README.md)
 
-Host: macOS, Apple clang 17.0.0, CMake 4.3.3, Rez from the local Retro68 toolchain, Python 3.14. Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), launched by [snow-install.sh](../../prototypes/install-test/snow-install.sh); 4 MB Macintosh Plus, ROM `4D1F8172`, English System 6.0.8 ("System 6.0.8" volume); French Installer 4.0.3 (System 7.5) from the user’s collection. Project revision: `f9645ef` and the changes described in this note. Status: compiled and executed on the host; generated scripts run in emulation; no hardware tests were run. Date: 31 October 2026. Step A4 of [PLAN.md](../../PLAN.md), Part 2.
+Host: macOS, Apple clang 17.0.0, CMake 4.3.3, Rez from the local Retro68 toolchain, Python 3.14. Test setup: Snow v1.5.0 via `snow-runner` from the Mamba repository (`6c3ac65` revision), launched by [snow-install.sh](../../prototypes/install-test/snow-install.sh); 4 MB Macintosh Plus, ROM `4D1F8172`, English System 6.0.8 ("System 6.0.8" volume); French Installer 4.0.3 (System 7.5) from the user’s collection. Project revision: `f9645ef` and the changes described in this note. Status: compiled and executed on the host; generated scripts run in emulation; no hardware tests were run. Date: 31 October 2026. Step A4 of [ROADMAP.md](../../ROADMAP.md), Part 2.
 
 ## Purpose
 
