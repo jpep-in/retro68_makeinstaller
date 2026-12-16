@@ -2,13 +2,13 @@
 
 [Français](README.fr.md)
 
-Tools for Retro68 that build classic Macintosh installers, for System 6, System 7 and later. InstallerScript writes the script of Apple's Installer from the description of a kit in YAML; MakeInstaller assembles the Installer, the script and the files to install into a disk image; the CMake function `add_installer()` ties both to the build of a project. The development plan is [PLAN.md](PLAN.md), in French, as are the [notes](notes/).
+Tools for Retro68 that build classic Macintosh installers, for System 6, System 7 and later. InstallerScript writes the script of Apple's Installer from the description of a kit in YAML; MakeInstaller assembles the Installer, the script and the files to install into a disk image; the CMake function `add_installer()` ties both to the build of a project. The development plan is [PLAN.md](PLAN.md), in French. The [technical notes](notes/en/README.md) are available in English and French.
 
 ## Repository content
 
 | Folder | Contents |
 | --- | --- |
-| [notes](notes/) | studies and trials already carried out, with their method and limits; sources and links in [note 01](notes/01-references.md) |
+| [notes](notes/en/README.md) | studies and trials already carried out, with their method and limits; sources and links in [note 01](notes/en/01-references.md) |
 | [common](common/), [tests](tests/) | shared layer of the tools in C++17 (MacBinary II, MacRoman, HFS volumes through libhfs) and its tests |
 | [InstallerScript](InstallerScript/), [schema](schema/) | kits in YAML: reading, validation against their JSON Schema, Installer script written in Rez then compiled |
 | [RIncludes](RIncludes/) | Rez types of the script resources, checked against the bytes of Apple's scripts |
@@ -35,7 +35,7 @@ The build places `InstallerScript` and `MakeInstaller` in the `build` folder.
 
 ### Kit description
 
-A kit is a YAML file validated by the JSON Schema [schema/v1/macinstaller.schema.json](schema/v1/macinstaller.schema.json). InstallerScript validates each kit against this schema before writing the script, and reports each error with its line and column. The editor uses the same schema: with the line `# yaml-language-server: $schema=…` at the top of the kit, CLion and Visual Studio Code (with Red Hat's YAML extension) complete the keys, show their description on hover and underline invalid values while typing ([note 12](notes/12-kit-yaml-et-schema.md)).
+A kit is a YAML file validated by the JSON Schema [schema/v1/macinstaller.schema.json](schema/v1/macinstaller.schema.json). InstallerScript validates each kit against this schema before writing the script, and reports each error with its line and column. The editor uses the same schema: with the line `# yaml-language-server: $schema=…` at the top of the kit, CLion and Visual Studio Code (with Red Hat's YAML extension) complete the keys, show their description on hover and underline invalid values while typing ([note 12](notes/en/12-yaml-schema.md)).
 
 The schema is versioned, and the tools print the version they follow (`InstallerScript` without arguments). The folder `schema/v1/` holds version 1.x. A minor version adds an optional key, and every kit written for version 1 stays valid; a major version, which tightens a pattern or removes, renames or requires a key, goes into `schema/v2/`, beside `v1`. A kit outside this repository names the schema by its address:
 
@@ -73,7 +73,7 @@ packages:
       - { name: My Tools (old), folder: control-panels }
 ```
 
-The destination folders are `target-disk`, the root of the target, `system-folder`, `extensions`, `control-panels`, `preferences`, `apple-menu-items` and `startup-items`. The Installer places each file in the special folder of the target's System, under the name that the language of that System gives it. Under System 6, all these folders are the System Folder ([note 17](notes/17-dossiers-speciaux-et-system-7.md)). In every key of the kit, `folder` names a folder of the target disk; `subfolder` is always relative to it.
+The destination folders are `target-disk`, the root of the target, `system-folder`, `extensions`, `control-panels`, `preferences`, `apple-menu-items` and `startup-items`. The Installer places each file in the special folder of the target's System, under the name that the language of that System gives it. Under System 6, all these folders are the System Folder ([note 17](notes/en/17-special-folders.md)). In every key of the kit, `folder` names a folder of the target disk; `subfolder` is always relative to it.
 
 The `remove` key deletes files when the package is installed, for example an older version saved under another name. The `restart` key asks for a restart after the installation, when the package changes the active System Folder.
 
@@ -93,7 +93,7 @@ packages:
         replace-by-name: true           # replaces the installed .ENET0, whatever its ID
 ```
 
-The `version-at` key says where the resource holds its version: `after-driver-name` reads it after the name of a `DRVR`, `in-header` in the header of a code resource in AppleTalk's format. With `replace-by-name`, the installation replaces the resource of the same name, whatever its ID ([note 16](notes/16-ressources-du-system.md)).
+The `version-at` key says where the resource holds its version: `after-driver-name` reads it after the name of a `DRVR`, `in-header` in the header of a code resource in AppleTalk's format. With `replace-by-name`, the installation replaces the resource of the same name, whatever its ID ([note 16](notes/en/16-system-resources.md)).
 
 ### Desk accessories
 
@@ -106,11 +106,11 @@ packages:
       - { name: Clock, source: Clock DA.bin, folder: apple-menu-items }
 ```
 
-The Installer then places the accessory in the System before System 7, with the resources it owns, and in the Apple Menu Items folder from System 7 on. A desk accessory must be alone in its package ([note 23](notes/23-accessoires-de-bureau.md)).
+The Installer then places the accessory in the System before System 7, with the resources it owns, and in the Apple Menu Items folder from System 7 on. A desk accessory must be alone in its package ([note 23](notes/en/23-desk-accessories.md)).
 
 ### Protection of existing components
 
-The installer never replaces a component newer than the kit's. This rule is the contract of section 3 of [PLAN.md](PLAN.md), checked in [note 10](notes/10-contrat-a0-meme-version-et-sans-vers.md). A file already on the target is replaced only if its `vers` 1 resource is older than the source's; a newer file, or one without `vers`, stays in place. The same rule applies to System resources, on the version read at the location that the `version-at` key gives. A source without a `vers` 1 resource is installed only where it is missing, and InstallerScript reports it with a warning. Each delivered file must therefore carry a `vers` 1 resource, and its version must advance with each release.
+The installer never replaces a component newer than the kit's. This rule is the contract of section 3 of [PLAN.md](PLAN.md), checked in [note 10](notes/en/10-protection-rules.md). A file already on the target is replaced only if its `vers` 1 resource is older than the source's; a newer file, or one without `vers`, stays in place. The same rule applies to System resources, on the version read at the location that the `version-at` key gives. A source without a `vers` 1 resource is installed only where it is missing, and InstallerScript reports it with a warning. Each delivered file must therefore carry a `vers` 1 resource, and its version must advance with each release.
 
 ### Easy Install and Custom Install
 
@@ -128,7 +128,7 @@ bundles:
     packages: [My App, My Driver, Driver Shell]
 ```
 
-Apple's scripts open the list with the sentence "Click Install to place", followed by one bullet per item; the example follows this layout ([note 24](notes/24-ensembles-de-paquets.md)).
+Apple's scripts open the list with the sentence "Click Install to place", followed by one bullet per item; the example follows this layout ([note 24](notes/en/24-bundles.md)).
 
 ### Information window of a package
 
@@ -146,11 +146,11 @@ packages:
       icon: { source: MyApp.bin, id: 128 }   # the file's icon, in colour if it has one
 ```
 
-The window shows the kit's text, and the version, date, memory and icon when the kit gives them. Without a version in the kit, it shows the version of the first file that the package installs. The `icon` key copies the `ICN#`, `icl4` and `icl8` of the source file ([note 20](notes/20-fiche-d-un-paquet.md), [note 26](notes/26-disque-range-et-messages.md)).
+The window shows the kit's text, and the version, date, memory and icon when the kit gives them. Without a version in the kit, it shows the version of the first file that the package installs. The `icon` key copies the `ICN#`, `icl4` and `icl8` of the source file ([note 20](notes/en/20-package-information.md), [note 26](notes/en/26-disk-layout-and-messages.md)).
 
 ### Conditions on the target disk
 
-The `min-system` key sets the oldest accepted System version. On an older target, the Installer shows a message and dims the Install button ([note 21](notes/21-version-minimale-du-system.md)):
+The `min-system` key sets the oldest accepted System version. On an older target, the Installer shows a message and dims the Install button ([note 21](notes/en/21-minimum-system-version.md)):
 
 ```yaml
 min-system: "6.0.7"
@@ -167,7 +167,7 @@ requires:
     message: "The selected disk named '^0' needs AppleTalk 58 first."
 ```
 
-The `unless-present` key leaves a package out when a file is present on the target, for example a component that another component replaces. The `label` key gives the name under which the message refers to that file ([note 25](notes/25-conditions-sur-la-cible.md)):
+The `unless-present` key leaves a package out when a file is present on the target, for example a component that another component replaces. The `label` key gives the name under which the message refers to that file ([note 25](notes/en/25-target-conditions.md)):
 
 ```yaml
 packages:
@@ -188,11 +188,11 @@ splash:
   color: Splash colour.pict             # on screens of 16 colours or more
 ```
 
-The black-and-white picture is a PICT preceded by the 512-byte header that drawing programs and ImageMagick write. The colour picture, optional, replaces it on screens of 16 colours or more; the colours of the system palette give the best result. Any text must be drawn in the picture ([note 19](notes/19-ecran-d-accueil.md)).
+The black-and-white picture is a PICT preceded by the 512-byte header that drawing programs and ImageMagick write. The colour picture, optional, replaces it on screens of 16 colours or more; the colours of the system palette give the best result. Any text must be drawn in the picture ([note 19](notes/en/19-splash-screen.md)).
 
 ### Distribution disk
 
-MakeInstaller writes an HFS volume named after the kit that contains the Installer, the script and the sources. It produces a `.dsk` image, or a partitioned `.hda` image when the `--driver-from` option gives it a driver, then reads the volume back before publishing it ([note 14](notes/14-disque-de-distribution.md)). The `disk` key organizes this volume ([note 26](notes/26-disque-range-et-messages.md), [note 27](notes/27-dossier-rempli-depuis-une-image.md)):
+MakeInstaller writes an HFS volume named after the kit that contains the Installer, the script and the sources. It produces a `.dsk` image, or a partitioned `.hda` image when the `--driver-from` option gives it a driver, then reads the volume back before publishing it ([note 14](notes/en/14-distribution-disk.md)). The `disk` key organizes this volume ([note 26](notes/en/26-disk-layout-and-messages.md), [note 27](notes/en/27-folders-from-images.md)):
 
 ```yaml
 disk:
@@ -228,7 +228,7 @@ build/MakeInstaller kit.yaml --installer "Installer 4.0.3.bin" --script "Hello K
 build/MakeInstaller ... -o "Hello Kit.hda" --driver-from <partitioned image>
 ```
 
-Both tools look for relative sources in each `--sources` folder, in order, and otherwise beside the kit. InstallerScript writes the Rez source of the script beside the script, or where `--rez` says. The `--check` option checks an existing script against the rules of [note 13](notes/13-generation-du-script.md). Without `--size`, MakeInstaller gives the volume the smallest size that holds the files, with a minimum of 800 KB.
+Both tools look for relative sources in each `--sources` folder, in order, and otherwise beside the kit. InstallerScript writes the Rez source of the script beside the script, or where `--rez` says. The `--check` option checks an existing script against the rules of [note 13](notes/en/13-script-generation.md). Without `--size`, MakeInstaller gives the volume the smallest size that holds the files, with a minimum of 800 KB.
 
 InstallerScript exits with code 0 on success, 1 if Rez fails, 2 if the script breaks its rules and 3 if an input is invalid. MakeInstaller exits with code 0 on success, 2 if the script no longer matches the kit or its sources and 3 if an input is invalid.
 
@@ -254,7 +254,7 @@ cmake -S examples/hello -B build-hello \
 cmake --build build-hello
 ```
 
-The `HelloKit_INSTALLER` target then writes the script, then `HelloKit.dsk` and `HelloKit.hda`, in the build folder. The `DISKS` argument chooses the disks, such as `DISKS hda` for a partitioned image alone. Each output is written again when a file it is made from changes: the kit, a source, a document or an image of the disk, the Installer or a tool. Without `APPLE_INSTALLER`, the target writes the script only; without InstallerScript and MakeInstaller, there is no target, and the configuration goes on. The `MAKEINSTALLER_STRICT` option turns both cases into configuration errors ([note 15](notes/15-add-installer-et-exemple.md), [note 27](notes/27-dossier-rempli-depuis-une-image.md)).
+The `HelloKit_INSTALLER` target then writes the script, then `HelloKit.dsk` and `HelloKit.hda`, in the build folder. The `DISKS` argument chooses the disks, such as `DISKS hda` for a partitioned image alone. Each output is written again when a file it is made from changes: the kit, a source, a document or an image of the disk, the Installer or a tool. Without `APPLE_INSTALLER`, the target writes the script only; without InstallerScript and MakeInstaller, there is no target, and the configuration goes on. The `MAKEINSTALLER_STRICT` option turns both cases into configuration errors ([note 15](notes/en/15-add-installer.md), [note 27](notes/en/27-folders-from-images.md)).
 
 The build folder of the tools holds a copy of the module. A project whose installer is optional, because most of the people who build it have neither the tools nor the files it installs, includes it from there:
 

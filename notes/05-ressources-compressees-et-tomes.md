@@ -1,5 +1,7 @@
 # 05 · Ressources compressées et tomes
 
+[English](en/05-compressed-resources-and-tomes.md) · [Index des notes](README.md)
+
 Statut : exécuté sur l'hôte et sous QEMU ; la décompression des tomes n'a pas abouti.
 
 ## Ressources compressées

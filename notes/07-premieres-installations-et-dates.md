@@ -1,5 +1,7 @@
 # 07 · Premières installations réelles et comparaison par dates
 
+[English](en/07-first-installations.md) · [Index des notes](README.md)
+
 Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (image `system608-mamba.img`, volume « System 6.0.8 »), Installer 4.0.3 français (System 7.5) et Installer 3.4.3 (NSI 1.4.5) du corpus. Statut : exécuté en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026.
 
 ## Objet

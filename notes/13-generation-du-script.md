@@ -1,5 +1,7 @@
 # 13 · Génération du script
 
+[English](en/13-script-generation.md) · [Index des notes](README.md)
+
 Hôte : macOS, Apple clang 17.0.0, CMake 4.3.3, Rez de la toolchain Retro68 locale, Python 3.14. Banc : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`), lancé par [snow-install.sh](../prototypes/install-test/snow-install.sh) ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 en anglais (volume « System 6.0.8 ») ; Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `f9645ef` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; scripts produits exécutés en émulation ; rien n'a été essayé sur matériel. Date : 31 octobre 2026. Étape A4 de [PLAN.md](../PLAN.md), deuxième partie.
 
 ## Objet

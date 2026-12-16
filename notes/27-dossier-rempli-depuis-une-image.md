@@ -1,5 +1,7 @@
 # 27 · Dossier rempli depuis une image disque, add_installer() facultatif, schéma en version 1, clés renommées
 
+[English](en/27-folders-from-images.md) · [Index des notes](README.md)
+
 Hôte : macOS 27.2, Apple clang 17.0.0, CMake 4.3.3, toolchain Retro68 locale (Rez, libhfs, hfsutils). Statut : exécuté sur l'hôte (`ctest`, 5 tests sur 5) ; disque de Mamba construit par CMake et comparé fichier par fichier au disque validé sous émulation ([NT-06 de Mamba](https://github.com/jpep-in/mamba/blob/main/docs/fr/notes/nt-06-installing-the-network-stack.md)) ; le nouveau disque n'a pas été essayé sous émulation ni sur matériel. Date : 4 novembre 2026.
 
 ## Besoin

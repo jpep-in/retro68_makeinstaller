@@ -1,5 +1,7 @@
 # 18 · Inventaire des ressources de script du format 4
 
+[English](en/18-format-4-inventory.md) · [Index des notes](README.md)
+
 Sources : `InstallerTypes.r` 4.0.3 et « Installer 4.0.3 Technical Guide », du SDK 4.0.3 ([note 01](01-references.md)) ; scripts écrits par InstallerScript à la révision `0b780dd` pour trois kits d'essai (contrat A0, ressources du System, dossiers spéciaux). Banc pour l'écran d'accueil : Snow v1.5.0, SE/30, System 7.0.1, Installer 4.0.3 français, comme dans la [note 17](17-dossiers-speciaux-et-system-7.md). Statut : constaté dans les sources, exécuté sur l'hôte ; écran d'accueil observé en émulation. Date : 1er novembre 2026.
 
 ## Objet

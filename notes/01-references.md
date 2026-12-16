@@ -1,5 +1,7 @@
 # 01 · Références
 
+[English](en/01-references.md) · [Index des notes](README.md)
+
 Sources consultées pour l'étude, avec leurs liens. Aucun fichier d'Apple ni de tiers n'est publié dans ce dépôt, et aucune ligne n'en est reprise dans les outils ([registre de provenance](../PROVENANCE.md)). Dans les commandes des notes, les noms entre chevrons (`<Installer 4.0.3.bin>`, `<scripts>`) désignent ces fichiers, en MacBinary, que chacun tire de ses propres supports.
 
 ## Kits de développement de l'Installer d'Apple

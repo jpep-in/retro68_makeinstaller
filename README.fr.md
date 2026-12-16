@@ -2,13 +2,13 @@
 
 [English](README.md)
 
-Outillage pour Retro68 qui produit des installeurs Macintosh classiques, pour System 6, System 7 et plus récent. InstallerScript écrit le script de l'Installer d'Apple à partir de la description d'un kit en YAML ; MakeInstaller assemble l'Installer, le script et les fichiers à installer dans une image disque ; la fonction CMake `add_installer()` relie les deux à la construction d'un projet. Le plan de développement est [PLAN.md](PLAN.md).
+Outillage pour Retro68 qui produit des installeurs Macintosh classiques, pour System 6, System 7 et plus récent. InstallerScript écrit le script de l'Installer d'Apple à partir de la description d'un kit en YAML ; MakeInstaller assemble l'Installer, le script et les fichiers à installer dans une image disque ; la fonction CMake `add_installer()` relie les deux à la construction d'un projet. Le plan de développement est [PLAN.md](PLAN.md). Les [notes techniques](notes/README.md) sont disponibles en français et en anglais.
 
 ## Contenu du dépôt
 
 | Dossier | Contenu |
 | --- | --- |
-| [notes](notes/) | études et essais déjà menés, avec leur méthode et leurs limites ; sources et liens dans la [note 01](notes/01-references.md) |
+| [notes](notes/README.md) | études et essais déjà menés, avec leur méthode et leurs limites ; sources et liens dans la [note 01](notes/01-references.md) |
 | [common](common/), [tests](tests/) | couche commune des outils en C++17 (MacBinary II, MacRoman, volumes HFS par libhfs) et ses tests |
 | [InstallerScript](InstallerScript/), [schema](schema/) | kits en YAML : lecture, validation par leur JSON Schema, script de l'Installer écrit en Rez puis compilé |
 | [RIncludes](RIncludes/) | types Rez des ressources de script, vérifiés sur les octets des scripts d'Apple |

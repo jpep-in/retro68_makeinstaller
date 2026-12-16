@@ -1,5 +1,7 @@
 # 02 · Versions de l'Installer et Installer 4 sous System 6
 
+[English](en/02-installer-versions.md) · [Index des notes](README.md)
+
 Statut : constaté dans les fichiers (ressources `vers` des CD et disquettes français) et dans la documentation d'Apple ; Installer 4 sous System 6 exécuté en émulation.
 
 ## Objet

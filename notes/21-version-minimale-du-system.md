@@ -1,5 +1,7 @@
 # 21 · Version minimale du System, et `insz`
 
+[English](en/21-minimum-system-version.md) · [Index des notes](README.md)
+
 Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils). Banc de la [note 17](17-dossiers-speciaux-et-system-7.md) : Snow v1.5.0, SE/30 en System 7.0.1 anglais, depuis le vrai Finder. Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `b604efd` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; vérification exécutée en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026.
 
 ## Objet

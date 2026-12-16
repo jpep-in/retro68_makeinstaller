@@ -1,5 +1,7 @@
 # 03 · Format des scripts 3.x et codec
 
+[English](en/03-script-format-and-codec.md) · [Index des notes](README.md)
+
 Statut : exécuté sur l'hôte (macOS, Python 3). Aucun script produit par le codec n'a encore été lancé dans l'Installer.
 
 ## Objet

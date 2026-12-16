@@ -10,6 +10,7 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | --- | --- | --- | --- | --- |
 | [README.md](README.md), [PLAN.md](PLAN.md), ce registre | le projet | celles que chaque document cite | noms de ressources, de drapeaux et de clauses, cités | celle du projet, à confirmer en A8 |
 | [notes](notes/) (textes, dont la [note 01](notes/01-references.md) des références) | le projet | celles que chaque note cite | identifiants, valeurs mesurées ; paraphrase des messages de l'Installer, sans citation longue | celle du projet |
+| [notes/en](notes/en/README.md) | le projet, traduction assistée par le modèle français-anglais d'Argos Translate exécuté localement | [notes originales](notes/README.md) | traduction des 27 notes et adaptation de leur index, mêmes captures | celle du projet |
 | [notes/captures](notes/captures/) | captures sous Snow | — | écrans de l'Installer d'Apple (interface et textes d'Apple) | preuves d'essai ; publication à décider en A8 |
 
 ## Prototypes
@@ -83,3 +84,4 @@ Règle du projet : aucune ligne d'Apple ni de tiers n'est reprise. Ce qui vient 
 | 2 novembre 2026 | Ensembles de paquets : clés `bundles` et `easy-install`, règle 2 révisée dans le contrôle (note 24). |
 | 2 novembre 2026 | Conditions sur la cible : clés `requires` et `unless-present`, règle 4 assouplie (note 25). |
 | 4 novembre 2026 | Dossier rempli depuis une image disque, `--depfile` de MakeInstaller, `add_installer()` facultatif, schéma dans `schema/v1/` (note 27). |
+| 16 décembre 2026 | Traduction anglaise des notes et liens entre les deux langues. |

@@ -1,5 +1,7 @@
 # 26 · Disque de distribution rangé, messages groupés, version et icône de la fiche
 
+[English](en/26-disk-layout-and-messages.md) · [Index des notes](README.md)
+
 Hôte : macOS, toolchain Retro68 locale. Statut : exécuté sur l'hôte (`ctest`, 5 tests sur 5) ; vérifié sous émulation par l'utilisateur, sur les captures de l'Installer et du Finder qu'il a faites avec le kit de Mamba ; rien n'a été essayé sur matériel. Date : 3 novembre 2026.
 
 ## Besoin

@@ -1,5 +1,7 @@
 # 24 · Ensembles de paquets et installation standard choisie
 
+[English](en/24-bundles.md) · [Index des notes](README.md)
+
 Hôte : macOS, toolchain Retro68 locale. Banc de la [note 23](23-accessoires-de-bureau.md) : Snow v1.5.0 par `snow-runner` du dépôt Mamba, révision `c1023ed`. Machines :
 - Macintosh Plus de 4 Mo, System 6.0.8 anglais avec son vrai Finder ;
 - SE/30 de 8 Mo, System 7.0.1 anglais.

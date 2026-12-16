@@ -1,5 +1,7 @@
 # 17 · Dossiers spéciaux, de System 7 à Mac OS 8.1
 
+[English](en/17-special-folders.md) · [Index des notes](README.md)
+
 Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils), QEMU 11.1.0. Bancs : Snow v1.5.0 par `snow-runner` du dépôt Mamba (révision `6c3ac65`) ; SE/30 avec la mémoire par défaut de Snow, ROM `97221136` et ROM vidéo de la matrice de Mamba ; Macintosh Plus de 4 Mo, ROM `4D1F8172`, pour les essais sous System 6.0.8 ; QEMU, machine `q800` (Quadra 800, 68040) de 128 Mo, ROM `F1ACAD13`, pour Mac OS 8.1. Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `431a428` et les changements que décrit cette note. Statut : exécuté en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026.
 
 ## Objet

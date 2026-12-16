@@ -1,5 +1,7 @@
 # 04 · Script, fichiers sources et versions
 
+[English](en/04-scripts-sources-and-versions.md) · [Index des notes](README.md)
+
 Statut : constaté dans la documentation (« Installer 3.4 Scripting Guide ») ; les points marqués « à vérifier » n'ont pas été essayés.
 
 ## L'Installer est générique

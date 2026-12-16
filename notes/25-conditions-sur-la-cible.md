@@ -1,5 +1,7 @@
 # 25 · Conditions sur la cible : fichier exigé, fichier qui écarte un paquet
 
+[English](en/25-target-conditions.md) · [Index des notes](README.md)
+
 Hôte : macOS, toolchain Retro68 locale. Banc des notes 23 et 24 : Snow v1.5.0 par `snow-runner` du dépôt Mamba, révision `c1023ed`. Machines :
 - Macintosh Plus de 4 Mo, System 6.0.8 anglais ;
 - SE/30 de 8 Mo, System 7.0.1 anglais.

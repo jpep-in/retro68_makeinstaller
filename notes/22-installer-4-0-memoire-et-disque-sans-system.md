@@ -1,5 +1,7 @@
 # 22 · Installer 4.0, mémoire du Plus, plusieurs scripts et disque sans System
 
+[English](en/22-installer-4-memory-and-targets.md) · [Index des notes](README.md)
+
 Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils). Banc des notes 16 et 17 : Snow v1.5.0 par `snow-runner` du dépôt Mamba, à la révision `6c3ac65` plus l'option `--ram` décrite ici (non commitée dans ce dépôt). Machines :
 - Macintosh Plus, ROM `4D1F8172`, de 1, 2 ou 4 Mo, en System 6.0.8 anglais ou 6.0.7 de la matrice de Mamba ;
 - SE/30 de 8 Mo en System 7.0.1 anglais.

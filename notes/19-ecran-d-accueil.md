@@ -1,5 +1,7 @@
 # 19 · Écran d'accueil
 
+[English](en/19-splash-screen.md) · [Index des notes](README.md)
+
 Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils), ImageMagick 7.1.2, QEMU 11.1.0. Bancs de la [note 17](17-dossiers-speciaux-et-system-7.md) : Snow v1.5.0, Macintosh Plus de 4 Mo en System 6.0.8 et SE/30 en System 7.0.1 ; QEMU `q800` en Mac OS 8.1 français, écran de 640 × 480 en 256 couleurs. Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur. Révision du projet : `0b780dd` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; écrans d'accueil exécutés en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026.
 
 ## Objet

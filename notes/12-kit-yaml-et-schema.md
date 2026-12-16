@@ -1,5 +1,7 @@
 # 12 · Kits en YAML validés par un JSON Schema
 
+[English](en/12-yaml-schema.md) · [Index des notes](README.md)
+
 Hôte : macOS, CLion 2025.3.1 ; Apple clang 17.0.0, CMake 4.3.3 ; yaml-cpp 0.9.0 et valijson 1.1.3 installés par Homebrew. Statut : compilé et exécuté sur l'hôte ; complétion essayée dans CLion par l'utilisateur. Date : 31 octobre 2026. Étape A4 de [PLAN.md](../PLAN.md), première partie.
 
 ## Objet

@@ -1,5 +1,7 @@
 # Notes
 
+[English](en/README.md) · [Accueil du projet](../README.fr.md)
+
 Chaque note consigne une étude ou un essai mené avant le début du projet, avec ce qu'il faut pour le refaire. Le degré de certitude de chaque résultat est indiqué : constaté dans les sources, exécuté sur l'hôte, exécuté en émulation, validé sur matériel. Ce qui n'a pas été exécuté est dit.
 
 Les essais du 30 octobre 2026 ont été menés depuis le dépôt Mamba (révision `6c3ac65`), avec son banc Snow et la toolchain Retro68 locale. Depuis la note 09, le banc d'installation a son propre lanceur ([snow-install.sh](../prototypes/install-test/snow-install.sh)) et n'emploie plus de Mamba que le binaire `snow-runner`, la ROM vidéo du SE/30 et les images de System 6.0.7 et 7.0.1 préparées pour sa matrice.

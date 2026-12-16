@@ -1,5 +1,7 @@
 # 20 · Fiche d'un paquet
 
+[English](en/20-package-information.md) · [Index des notes](README.md)
+
 Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils). Bancs de la [note 17](17-dossiers-speciaux-et-system-7.md) : Snow v1.5.0, Macintosh Plus de 4 Mo en System 6.0.8 et SE/30 en System 7.0.1, tous deux en anglais, depuis le vrai Finder. Installer 4.0.3 français (System 7.5) du corpus de l'utilisateur, repris d'un disque de distribution construit plus tôt. Révision du projet : `1131309` et les changements que décrit cette note. Statut : compilé et exécuté sur l'hôte ; fiches exécutées en émulation ; rien n'a été essayé sur matériel. Date : 1er novembre 2026.
 
 ## Objet

@@ -1,5 +1,7 @@
 # 23 · Accessoires de bureau selon le System de la cible
 
+[English](en/23-desk-accessories.md) · [Index des notes](README.md)
+
 Hôte : macOS, toolchain Retro68 locale (Rez, libhfs, hfsutils, `m68k-apple-macos-gcc`). Banc des notes 16 et 17 : Snow v1.5.0 par `snow-runner` du dépôt Mamba, révision `c1023ed`. Machines :
 - Macintosh Plus de 4 Mo, ROM `4D1F8172`, System 6.0.8 anglais avec son vrai Finder ;
 - SE/30 de 8 Mo, System 7.0.1 anglais.

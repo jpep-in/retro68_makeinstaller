@@ -1,6 +1,6 @@
 # Plan de développement de MakeInstaller
 
-Plan en vigueur, révisé le 1er novembre 2026 après les essais des notes 07 à 17. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
+Plan en vigueur, révisé le 16 décembre 2026. Les décisions prises sont signalées ; le reste est proposé et sera tranché par les essais indiqués.
 
 ## 1. Objet et périmètre
 
@@ -397,6 +397,7 @@ Chaque étape a un critère de sortie ; une case n'est cochée qu'avec un lien v
 
 - [x] P2 : `inra` format 1, `invc` 68000, suppression par nom, `forceRestart`, ressources possédées ; matrice cible inactive puis disque de démarrage, System absent, disque plein ([note 16](notes/16-ressources-du-system.md))
 - [x] P3, kit de Mamba : driver DaynaPORT (`DRVR` 62, suppression de `.ENET0` par nom puis copie par ID, procédure reprise de Dayna), shell Ethernet, EtherTalk Phase 2, MacTCP, Wi-Fi DA 1.4 et Mamba ; Wi-Fi DA dans le System sous System 6 et dans le menu Pomme sous System 7 ([note 23](notes/23-accessoires-de-bureau.md)). Décidé le 2 novembre 2026 : AppleTalk et Network restent aux Network Software Installer d'Apple (1.4.5 pour System 6, 1.5.1 pour System 7), livrés tels quels, car leur mise à jour retouche les `ROv#` par du code d'Apple ; le kit de Mamba les exige sous System 6 et s'écarte d'Open Transport ([note 25](notes/25-conditions-sur-la-cible.md), [note 26](notes/26-disque-range-et-messages.md)).
+- [x] Installeur complet publié le 14 décembre 2026 avec [Mamba v0.7.0](https://github.com/jpep-in/mamba/releases/tag/v0.7.0). CMake construit `MambaInstaller.hda` à partir du [kit de Mamba](https://github.com/jpep-in/mamba/blob/v0.7.0/installer/kit.yaml). Le 16 décembre, la lecture de [l’archive publiée](https://github.com/jpep-in/mamba/releases/download/v0.7.0/mamba-0.7.0-installer-and-binaries.zip) a confirmé la présence de cette image (4 243 456 octets), de `Mamba.bin`, de `LICENSE.txt` et de `README.txt`. Les CRC des quatre fichiers sont valides.
 - [ ] P3, reste : manifeste des composants (empreinte, type, creator, emplacement de la version, Systems admis, dépendances, redémarrage) ; noms localisés (le tableau de bord Network porte 22 noms dans NSI).
 - [x] Banc réseau de Mamba après installation, sous émulation, sur Plus en 6.0.8 et SE/30 en 7.0.1 ([note 25](notes/25-conditions-sur-la-cible.md)).
 - [ ] Installation sur un Plus et une SE/30 réels, avec BlueSCSI.
@@ -487,3 +488,4 @@ Liens et provenance dans la [note 01](notes/01-references.md). Principales :
 | 3 novembre 2026 | Revue de publication : profil P3 décrit sans le nommer d'après Mamba, exemple du § 7.2 neutre. |
 | 4 novembre 2026 | Dossier rempli depuis une image, `add_installer()` facultatif, schéma en version 1 (note 27) ; installeur de Mamba construit par CMake. |
 | 4 novembre 2026 | Avant la publication : `renamed-files`, huit clés renommées, `application` et `fonts` retirées de la v1 (note 27). |
+| 16 décembre 2026 | A7 · Publication de l'installeur complet avec Mamba v0.7.0 le 14 décembre et vérification du contenu de l'archive. |
